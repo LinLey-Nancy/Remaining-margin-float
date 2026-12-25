@@ -95,9 +95,9 @@ colors：所有颜色必须为 #RRGGBB。TextPrimary/Secondary/Muted 是三级�
 
 typography：textFamily/numberFamily 只能填写本机字体名称，缺失字体由 Windows 回退。compactNumberSize 为 20–28，detailsNumberSize 为 32–52；圆环使用适配小窗口的固定字号。shape：windowRadius 为 6–18，cardRadius 为 0–12，progressThickness 为 2–6。
 
-quotaColors 是 2–12 个 {percent,color}，percent 必须严格递增，以 0 开始、100 结束。按数值逐段连续插值。主额度与每周额度独立着色，未知状态使用 Unknown；高对比度下系统颜色优先。经典主题保留原来的连续配色和贴边能量条。
+quotaColors 是 2–12 个 {percent,color}，percent 必须严格递增，以 0 开始、100 结束。按数值逐段连续插值。主额度与长期额度（Codex 每周 / Kimi Code 每月）独立着色，未知状态使用 Unknown；高对比度下系统颜色优先。经典主题保留原来的连续配色和贴边能量条。
 
-display-contract.json 描述渲染接口与演示值，并非真实账户数据。主题不需要重新计算额度或 Token。main 表示当前实际显示的配额窗口，包括 Plus/Pro 主周期、每周耗尽时的切换；无预算的 DeepSeek 显示金额，此时 progressAvailable=false，不能伪装成 0%。metrics 四组字段按数据源展示今日/本月花费或 Token 与缓存。trends 是应用计算后的摘要，图表采样、断档与周期隔离仍由宿主负责。
+display-contract.json 描述渲染接口与演示值，并非真实账户数据。主题不需要重新计算额度或 Token。main 表示当前实际显示的配额窗口，包括 Plus/Pro 主周期、每周或每月额度耗尽时的切换；无预算的 DeepSeek 显示金额，此时 progressAvailable=false，不能伪装成 0%。metrics 四组字段按数据源展示今日/本月花费或 Token 与缓存。trends 是应用计算后的摘要，图表采样、断档与周期隔离仍由宿主负责。
 
 不得把密钥、凭据、Cookie、账户邮箱或真实接口响应写入主题。主题文件仅定义表现，宿主绑定已经校验、格式化的数据。请保持未知、离线、长账户名、低额度、空状态可读。
 

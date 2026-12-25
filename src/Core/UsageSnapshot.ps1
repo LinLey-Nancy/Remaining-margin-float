@@ -102,6 +102,39 @@ function Get-ObjectPropertyValue {
     return $Default
 }
 
+function Get-QuotaPeriodLabel {
+    param([string]$Period)
+
+    switch ($Period) {
+        'Weekly' { return '每周' }
+        'Monthly' { return '每月' }
+        default { return '5 小时' }
+    }
+}
+
+function Get-QuotaPeriodFieldPrefix {
+    # Snapshot fields keep the historical FiveHour / Weekly names. The long
+    # quota window of every provider is stored under the Weekly* fields even
+    # when the provider reports it as a monthly window (Kimi Code).
+    param([string]$Period)
+
+    if ([string]$Period -eq 'FiveHour') { return 'FiveHour' }
+    return 'Weekly'
+}
+
+function Get-SnapshotSecondaryPeriod {
+    # The long quota window is weekly for Codex and monthly for Kimi Code.
+    # Snapshots restored from older Kimi versions do not carry SecondaryPeriod
+    # and were weekly data, so they stay labelled as weekly until refreshed.
+    param($Snapshot)
+
+    if ($Snapshot -and $Snapshot.PSObject.Properties['SecondaryPeriod']) {
+        $value = [string]$Snapshot.SecondaryPeriod
+        if ($value -in @('Weekly', 'Monthly')) { return $value }
+    }
+    return 'Weekly'
+}
+
 function Get-UsageSnapshotFreshness {
     param(
         $Snapshot,

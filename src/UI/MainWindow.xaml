@@ -486,7 +486,8 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="每周额度"
+                                    <TextBlock x:Name="WeeklyQuotaLabel"
+                                               Text="每周额度"
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource TextPrimary}"
                                                FontFamily="Microsoft YaHei UI"

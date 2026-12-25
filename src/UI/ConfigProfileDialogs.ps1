@@ -542,7 +542,7 @@ function Show-BudgetBaselineDialog {
                      AutomationProperties.Name="5 小时预算"/>
         </StackPanel>
         <StackPanel Grid.Row="3" Margin="0,14,0,0">
-            <TextBlock Text="每周预算（%）" FontSize="12" FontWeight="SemiBold" Foreground="#4E5750"/>
+            <TextBlock x:Name="SecondaryBudgetLabel" Text="每周预算（%）" FontSize="12" FontWeight="SemiBold" Foreground="#4E5750"/>
             <TextBox x:Name="WeeklyBox" Height="34" Margin="0,7,0,0" Padding="9,6"
                      BorderBrush="#D8DDD7" Background="White"
                      AutomationProperties.Name="每周预算"/>
@@ -610,6 +610,15 @@ $weeklyRow
     else {
         $fiveHourBox = $dialog.FindName('FiveHourBox')
         $weeklyBox = $dialog.FindName('WeeklyBox')
+        $secondaryBudgetLabel = $dialog.FindName('SecondaryBudgetLabel')
+        $secondaryLabel = if ($provider -eq 'Kimi') { '每月' } else { '每周' }
+        if ($secondaryBudgetLabel) {
+            $secondaryBudgetLabel.Text = "${secondaryLabel}预算（%）"
+        }
+        [Windows.Automation.AutomationProperties]::SetName(
+            $weeklyBox,
+            "${secondaryLabel}预算"
+        )
         if ([double]$settings.BudgetPercentFiveHour -gt 0) {
             $fiveHourBox.Text = ([double]$settings.BudgetPercentFiveHour).ToString('0.##')
         }
@@ -663,7 +672,7 @@ $weeklyRow
                         [ref]$weekly
                     )
                     if (-not $parsed -or $weekly -le 0 -or $weekly -gt 100) {
-                        throw '每周预算需要是 1–100 之间的数字，或留空不设置。'
+                        throw "${secondaryLabel}预算需要是 1–100 之间的数字，或留空不设置。"
                     }
                 }
                 [void](Set-UsageAlertSettings `

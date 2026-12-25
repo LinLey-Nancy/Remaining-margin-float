@@ -1458,11 +1458,7 @@ function Format-RapidDropDisplaySummary {
         $Insights.PSObject.Properties['RapidDrops'] -and
         @($Insights.RapidDrops).Count -gt 1
     ) {
-        $label = if ($RapidDrop.QuotaPeriod -eq 'Weekly') {
-            '每周'
-        } else {
-            '5 小时'
-        }
+        $label = Get-QuotaPeriodLabel -Period ([string]$RapidDrop.QuotaPeriod)
         return '{0} {1}' -f $label, $summary
     }
     return $summary
@@ -1944,9 +1940,13 @@ function Get-LowRemainingAlertMenuText {
                 -Amount $settings.LowAmountThreshold `
                 -Currency (Get-DeepSeekDisplayCurrency))
     }
-    return '低余量提醒（5 小时 ≤{0:0}% · 每周 ≤{1:0}%）' -f `
+    $secondaryLabel = if ([string]$settings.ProviderId -eq 'Kimi') {
+        '每月'
+    } else { '每周' }
+    return ('低余量提醒（5 小时 ≤{0:0}% · {1} ≤{2:0}%）' -f `
         [double]$settings.LowFiveHourThreshold,
-        [double]$settings.LowWeeklyThreshold
+        $secondaryLabel,
+        [double]$settings.LowWeeklyThreshold)
 }
 
 function Get-UsageAlertSettingsMenuText {
@@ -2321,24 +2321,29 @@ function Show-LowRemainingAlertSettings {
         $balanceRapidPanel.Visibility = 'Visible'
     }
     else {
+        $secondaryLabel = if ($providerId -eq 'Kimi') { '每月' } else { '每周' }
         $codexAlertSummary.Text = (
-            "当前数据源：$providerDisplayName；5 小时与每周额度、低余量与快速下降分别判断。"
+            "当前数据源：$providerDisplayName；5 小时与${secondaryLabel}额度、低余量与快速下降分别判断。"
         )
         $thresholdLabel.Text = '5 小时余量低于'
-        $secondaryThresholdLabel.Text = '每周余量低于'
+        $secondaryThresholdLabel.Text = "${secondaryLabel}余量低于"
         $thresholdUnitText.Text = '%'
         $secondaryThresholdUnitText.Text = '%'
         $quotaRapidPanel.Visibility = 'Visible'
         $balanceRapidPanel.Visibility = 'Collapsed'
         $codexDropLabel.Text = '5 小时下降'
-        $secondaryDropLabel.Text = '每周下降'
+        $secondaryDropLabel.Text = "${secondaryLabel}下降"
         [Windows.Automation.AutomationProperties]::SetName(
             $codexDropBox,
             '5 小时额度快速下降阈值'
         )
         [Windows.Automation.AutomationProperties]::SetName(
+            $secondaryThresholdBox,
+            "${secondaryLabel}低余量提醒阈值"
+        )
+        [Windows.Automation.AutomationProperties]::SetName(
             $secondaryDropBox,
-            '每周额度快速下降阈值'
+            "${secondaryLabel}额度快速下降阈值"
         )
     }
 
@@ -2460,7 +2465,7 @@ function Show-LowRemainingAlertSettings {
 function Get-UsageAlertScopeKey {
     param(
         $Snapshot,
-        [ValidateSet('', 'FiveHour', 'Weekly')]
+        [ValidateSet('', 'FiveHour', 'Weekly', 'Monthly')]
         [string]$QuotaPeriod = ''
     )
 
@@ -2472,7 +2477,7 @@ function Get-UsageAlertScopeKey {
             -Name 'AccountId' `
             -Default '')
     if ($providerId -in @('Codex', 'Kimi')) {
-        $period = if ($QuotaPeriod -in @('FiveHour', 'Weekly')) {
+        $period = if ($QuotaPeriod -in @('FiveHour', 'Weekly', 'Monthly')) {
             $QuotaPeriod
         } else {
             (Get-CodexQuotaPresentation -Snapshot $Snapshot).Period
@@ -2513,13 +2518,17 @@ function Get-UsageAlertLowChecks {
 
     if ($providerId -in @('Codex', 'Kimi')) {
         $primaryPeriod = (Get-CodexQuotaPresentation -Snapshot $Snapshot).Period
-        foreach ($period in @('FiveHour', 'Weekly')) {
-            $availableProperty = "${period}Available"
-            $label = if ($period -eq 'Weekly') { '每周' } else { '5 小时' }
-            $threshold = if ($period -eq 'Weekly') {
-                $settings.LowWeeklyThreshold
-            } else {
+        $secondaryPeriod = if ($providerId -eq 'Kimi') {
+            Get-SnapshotSecondaryPeriod -Snapshot $Snapshot
+        } else { 'Weekly' }
+        foreach ($period in @('FiveHour', $secondaryPeriod)) {
+            $fieldPrefix = Get-QuotaPeriodFieldPrefix -Period $period
+            $availableProperty = "${fieldPrefix}Available"
+            $label = Get-QuotaPeriodLabel -Period $period
+            $threshold = if ($period -eq 'FiveHour') {
                 $settings.LowFiveHourThreshold
+            } else {
+                $settings.LowWeeklyThreshold
             }
             $checks.Add([pscustomobject]@{
                 Key = "${providerId}|${accountId}|${period}|Low"
@@ -2530,7 +2539,7 @@ function Get-UsageAlertLowChecks {
                 )
                 Value = [double](Get-ObjectPropertyValue `
                     -Object $Snapshot `
-                    -Name "${period}RemainingPercent" `
+                    -Name "${fieldPrefix}RemainingPercent" `
                     -Default 0)
                 Threshold = [double]$threshold
                 PreviousValue = if ($period -eq $primaryPeriod) {
@@ -2667,14 +2676,18 @@ function Get-UsageBudgetChecks {
         return $checks
     }
 
-    foreach ($period in @('FiveHour', 'Weekly')) {
-        $availableProperty = "${period}Available"
-        $usedProperty = "${period}UsedPercent"
-        $label = if ($period -eq 'Weekly') { '每周' } else { '5 小时' }
-        $budgetPercent = if ($period -eq 'Weekly') {
-            [double]$settings.BudgetPercentWeekly
-        } else {
+    $secondaryPeriod = if ($providerId -eq 'Kimi') {
+        Get-SnapshotSecondaryPeriod -Snapshot $Snapshot
+    } else { 'Weekly' }
+    foreach ($period in @('FiveHour', $secondaryPeriod)) {
+        $fieldPrefix = Get-QuotaPeriodFieldPrefix -Period $period
+        $availableProperty = "${fieldPrefix}Available"
+        $usedProperty = "${fieldPrefix}UsedPercent"
+        $label = Get-QuotaPeriodLabel -Period $period
+        $budgetPercent = if ($period -eq 'FiveHour') {
             [double]$settings.BudgetPercentFiveHour
+        } else {
+            [double]$settings.BudgetPercentWeekly
         }
         $available = (
             $Snapshot.PSObject.Properties[$availableProperty] -and
@@ -2896,11 +2909,8 @@ function Invoke-RapidDropAlert {
             continue
         }
         $title = if ($providerId -in @('Codex', 'Kimi')) {
-            $quotaLabel = if ($rapidDrop.QuotaPeriod -eq 'Weekly') {
-                '每周'
-            } else {
-                '5 小时'
-            }
+            $quotaLabel = Get-QuotaPeriodLabel `
+                -Period ([string]$rapidDrop.QuotaPeriod)
             "$providerDisplayName ${quotaLabel}余量快速下降"
         } else {
             '{0} 余量快速下降' -f $providerDisplayName
@@ -3037,7 +3047,7 @@ function Get-CodexQuotaPresentation {
     $hasExplicitPeriod = (
         $Snapshot -and
         $Snapshot.PSObject.Properties['PrimaryQuotaPeriod'] -and
-        [string]$Snapshot.PrimaryQuotaPeriod -in @('FiveHour', 'Weekly')
+        [string]$Snapshot.PrimaryQuotaPeriod -in @('FiveHour', 'Weekly', 'Monthly')
     )
     $planType = if ($Snapshot -and $Snapshot.PSObject.Properties['PlanType']) {
         [string]$Snapshot.PlanType
@@ -3065,10 +3075,12 @@ function Get-CodexQuotaPresentation {
         $Snapshot.PSObject.Properties['WeeklyAvailable'] -and
         [bool]$Snapshot.WeeklyAvailable
     ) {
-        $period = 'Weekly'
+        $period = if ([string]$Snapshot.ProviderId -eq 'Kimi') {
+            Get-SnapshotSecondaryPeriod -Snapshot $Snapshot
+        } else { 'Weekly' }
     }
-    $prefix = if ($period -eq 'Weekly') { 'Weekly' } else { 'FiveHour' }
-    $label = if ($period -eq 'Weekly') { '每周' } else { '5 小时' }
+    $prefix = Get-QuotaPeriodFieldPrefix -Period $period
+    $label = Get-QuotaPeriodLabel -Period $period
     $availableProperty = "${prefix}Available"
     $available = (
         $Snapshot -and
@@ -3117,12 +3129,17 @@ function Get-CodexQuotaBinding {
         $PrimaryQuota
     )
 
-    # A depleted weekly window blocks the account even when the five-hour
-    # window has just rolled over to 100%, so the header has to show the
-    # weekly quota instead of the freshly refilled five-hour one. Only the raw
-    # window fields are read here: Snapshot.RemainingPercent / HasProgress are
-    # rewritten from the plan's primary window by Update-UsageView and equal 0
-    # whenever a window is merely unavailable, which must stay "unknown".
+    # A depleted long quota window (weekly for Codex, monthly for Kimi Code)
+    # blocks the account even when the five-hour window has just rolled over
+    # to 100%, so the header has to show that quota instead of the freshly
+    # refilled five-hour one. Only the raw window fields are read here:
+    # Snapshot.RemainingPercent / HasProgress are rewritten from the plan's
+    # primary window by Update-UsageView and equal 0 whenever a window is
+    # merely unavailable, which must stay "unknown".
+    $secondaryPeriod = if ($Snapshot -and [string]$Snapshot.ProviderId -eq 'Kimi') {
+        Get-SnapshotSecondaryPeriod -Snapshot $Snapshot
+    } else { 'Weekly' }
+    $secondaryLabel = Get-QuotaPeriodLabel -Period $secondaryPeriod
     $weeklyAvailable = (
         $Snapshot -and
         $Snapshot.PSObject.Properties['WeeklyAvailable'] -and
@@ -3137,10 +3154,10 @@ function Get-CodexQuotaBinding {
     if (
         -not $weeklyAvailable -or
         $weeklyRemaining -gt 0 -or
-        [string]$PrimaryQuota.Period -eq 'Weekly'
+        [string]$PrimaryQuota.Period -eq $secondaryPeriod
     ) {
         return [pscustomobject]@{
-            IsWeeklyExhausted = $false
+            IsSecondaryExhausted = $false
             Period = $PrimaryQuota.Period
             Label = $PrimaryQuota.Label
             Available = $PrimaryQuota.Available
@@ -3153,9 +3170,9 @@ function Get-CodexQuotaBinding {
     }
 
     return [pscustomobject]@{
-        IsWeeklyExhausted = $true
-        Period = 'Weekly'
-        Label = '每周'
+        IsSecondaryExhausted = $true
+        Period = $secondaryPeriod
+        Label = $secondaryLabel
         Available = $true
         RemainingPercent = $weeklyRemaining
         UsedPercent = [double](Get-ObjectPropertyValue `
@@ -3169,7 +3186,7 @@ function Get-CodexQuotaBinding {
         ResetCountdown = [string](Get-ObjectPropertyValue `
             -Object $Snapshot `
             -Name 'WeeklyResetCountdown' `
-            -Default '等待每周额度数据')
+            -Default "等待${secondaryLabel}额度数据")
         ResetAt = Get-ObjectPropertyValue `
             -Object $Snapshot `
             -Name 'WeeklyResetAt'
@@ -3712,20 +3729,26 @@ function Update-UsageView {
     }
     else {
         $ProviderMetricPanel.Visibility = 'Collapsed'
-        $isWeeklyOnlyPlan = $codexPrimaryQuota.Period -eq 'Weekly'
-        $CodexQuotaPanel.Visibility = if ($isWeeklyOnlyPlan) {
+        $secondaryPeriod = if ([string]$Snapshot.ProviderId -eq 'Kimi') {
+            Get-SnapshotSecondaryPeriod -Snapshot $Snapshot
+        } else { 'Weekly' }
+        $secondaryLabel = Get-QuotaPeriodLabel -Period $secondaryPeriod
+        $isSecondaryOnlyPlan = $codexPrimaryQuota.Period -in @('Weekly', 'Monthly')
+        $CodexQuotaPanel.Visibility = if ($isSecondaryOnlyPlan) {
             'Collapsed'
         } else { 'Visible' }
         $QuotaMetricRow.Height = New-Object Windows.GridLength(
-            $(if ($isWeeklyOnlyPlan) { 0 } else { 48 })
+            $(if ($isSecondaryOnlyPlan) { 0 } else { 48 })
         )
         # The header already renders the plan's primary quota and progress.
-        # Plus keeps only the supplemental weekly quota here; Pro needs no
-        # secondary quota card because weekly is already its primary quota.
+        # Plus keeps only the supplemental long quota (weekly for Codex, monthly
+        # for Kimi Code) here; Pro needs no secondary quota card because weekly
+        # is already its primary quota.
         $FiveHourQuotaBand.Visibility = 'Collapsed'
         $QuotaDivider.Visibility = 'Collapsed'
         $WeeklyQuotaBand.VerticalAlignment = 'Stretch'
         $WeeklyQuotaBand.Height = [double]::NaN
+        $WeeklyQuotaLabel.Text = "${secondaryLabel}额度"
         $FiveHourQuotaRow.Height = New-Object Windows.GridLength(0)
         $QuotaDividerRow.Height = New-Object Windows.GridLength(0)
         $WeeklyQuotaRow.Height = New-Object Windows.GridLength(
@@ -3786,9 +3809,9 @@ function Update-UsageView {
             -ResetCountdown ([string](Get-ObjectPropertyValue `
                 -Object $Snapshot `
                 -Name 'WeeklyResetCountdown' `
-                -Default '等待每周额度数据')) `
-            -UnknownText '等待每周额度数据' `
-            -Label '每周' `
+                -Default "等待${secondaryLabel}额度数据")) `
+            -UnknownText "等待${secondaryLabel}额度数据" `
+            -Label $secondaryLabel `
             -Band $WeeklyQuotaBand `
             -ResetText $WeeklyResetText `
             -UsedValue $WeeklyUsedValue `
@@ -3817,7 +3840,7 @@ function Update-UsageView {
                 $codexQuotaBinding.RemainingPercent,
                 $codexQuotaBinding.UsedPercent
         } else { "$($codexQuotaBinding.Label)额度未知" }
-        if ($codexQuotaBinding.IsWeeklyExhausted -and $codexFiveHourAvailable) {
+        if ($codexQuotaBinding.IsSecondaryExhausted -and $codexFiveHourAvailable) {
             # Keep the five-hour figure reachable: it is still the number the
             # rest of the panel reports, it just no longer gates usage.
             $primaryQuotaToolTip += ' · 5 小时窗口仍余 {0:0}%' -f `

@@ -2156,9 +2156,46 @@ if ($CheckTransitions) {
     $kimiQuotaPanelVisible = [string]$CodexQuotaPanel.Visibility
     $kimiMetricPanelVisible = [string]$ProviderMetricPanel.Visibility
     $kimiWeeklyBandText = $WeeklyResetText.Text
+    $kimiSecondaryLabel = $WeeklyQuotaLabel.Text
     $kimiPlanBadge = $PlanBadge.Text
     $kimiBreakdownTitle = $BreakdownTitle.Text
     $kimiExpandedHeight = Get-ExpandedHeightForSnapshot -Snapshot $kimiDemoSnapshot
+
+    # Kimi Code 月额度：5 小时窗口缺失时月度额度应成为主额度并显示「每月」。
+    $kimiMonthlyOnlySnapshot = Get-KimiDemoSnapshot
+    $kimiMonthlyOnlySnapshot.SecondaryPeriod = 'Monthly'
+    $kimiMonthlyOnlySnapshot.PrimaryQuotaPeriod = 'Monthly'
+    $kimiMonthlyOnlySnapshot.FiveHourAvailable = $false
+    $kimiMonthlyOnlySnapshot.WeeklyAvailable = $true
+    $kimiMonthlyOnlySnapshot.WeeklyUsedPercent = 35
+    $kimiMonthlyOnlySnapshot.WeeklyRemainingPercent = 65
+    Update-UsageView -Snapshot $kimiMonthlyOnlySnapshot
+    $kimiMonthlyOnlyLabel = $WindowLabel.Text
+    $kimiMonthlyOnlyValue = $RemainingValue.Text
+    $kimiMonthlyOnlyTrendTitle = $UsageTrendTitle.Text
+    $kimiMonthlyOnlyPanelVisible = [string]$CodexQuotaPanel.Visibility
+
+    # 5 小时仍有余额、月额度耗尽时头部应改绑每月额度。
+    $kimiMonthlyDepletedSnapshot = Get-KimiDemoSnapshot
+    $kimiMonthlyDepletedSnapshot.SecondaryPeriod = 'Monthly'
+    $kimiMonthlyDepletedSnapshot.PrimaryQuotaPeriod = 'FiveHour'
+    $kimiMonthlyDepletedSnapshot.FiveHourAvailable = $true
+    $kimiMonthlyDepletedSnapshot.FiveHourUsedPercent = 0
+    $kimiMonthlyDepletedSnapshot.FiveHourRemainingPercent = 100
+    $kimiMonthlyDepletedSnapshot.FiveHourResetCountdown = '5 小时后'
+    $kimiMonthlyDepletedSnapshot.WeeklyAvailable = $true
+    $kimiMonthlyDepletedSnapshot.WeeklyUsedPercent = 100
+    $kimiMonthlyDepletedSnapshot.WeeklyRemainingPercent = 0
+    $kimiMonthlyDepletedSnapshot.WeeklyResetCountdown = '26 天后'
+    Update-UsageView -Snapshot $kimiMonthlyDepletedSnapshot
+    $kimiMonthlyDepletedLabel = $WindowLabel.Text
+    $kimiMonthlyDepletedValue = $RemainingValue.Text
+    $kimiLowAlertMenuText = Get-LowRemainingAlertMenuText
+    $kimiLowChecks = @(Get-UsageAlertLowChecks `
+        -Snapshot $kimiMonthlyOnlySnapshot `
+        -Insights $null)
+    $kimiLowCheckTitles = @($kimiLowChecks | ForEach-Object { [string]$_.Title })
+    $kimiLowCheckKeys = @($kimiLowChecks | ForEach-Object { [string]$_.Key })
     $script:ActiveProvider = 'Codex'
 
     $script:ActiveProvider = 'DeepSeek'
@@ -2425,6 +2462,16 @@ if ($CheckTransitions) {
         KimiQuotaPanelVisible = $kimiQuotaPanelVisible
         KimiMetricPanelVisible = $kimiMetricPanelVisible
         KimiWeeklyBandText = $kimiWeeklyBandText
+        KimiSecondaryLabel = $kimiSecondaryLabel
+        KimiMonthlyOnlyLabel = $kimiMonthlyOnlyLabel
+        KimiMonthlyOnlyValue = $kimiMonthlyOnlyValue
+        KimiMonthlyOnlyTrendTitle = $kimiMonthlyOnlyTrendTitle
+        KimiMonthlyOnlyPanelVisible = $kimiMonthlyOnlyPanelVisible
+        KimiMonthlyDepletedLabel = $kimiMonthlyDepletedLabel
+        KimiMonthlyDepletedValue = $kimiMonthlyDepletedValue
+        KimiLowAlertMenuText = $kimiLowAlertMenuText
+        KimiLowCheckTitles = $kimiLowCheckTitles
+        KimiLowCheckKeys = $kimiLowCheckKeys
         KimiPlanBadge = $kimiPlanBadge
         KimiBreakdownTitle = $kimiBreakdownTitle
         KimiExpandedHeight = $kimiExpandedHeight

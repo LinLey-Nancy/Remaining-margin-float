@@ -393,7 +393,7 @@ if ($CheckProviderContracts) {
         -Now ([DateTimeOffset]'2030-01-01T12:00:00Z')
     $kimiExpiredCurrentUsage = Get-KimiCurrentUsageOverride `
         -OfficialUsage $kimiExpiredUsage `
-        -Now ([DateTimeOffset]'2030-01-09T12:00:00Z')
+        -Now ([DateTimeOffset]'2030-02-21T12:00:00Z')
     $kimiWireEvents = @(
         Get-Content -LiteralPath $kimiWireFixturePath -Encoding UTF8 |
             ForEach-Object { ConvertFrom-KimiWireUsageLine -Line $_ } |
@@ -433,6 +433,50 @@ if ($CheckProviderContracts) {
     }
     $kimiUsagesWeeklyFallbackUsage = ConvertTo-KimiOfficialUsage `
         -Payload $kimiUsagesWeeklyOnlyPayload `
+        -SampledAt ([DateTimeOffset]'2030-01-01T12:00:00Z')
+    $kimiMonthTotalOnlyPayload = [pscustomobject]@{
+        usages = [pscustomobject]@{
+            limit_5h = [pscustomobject]@{
+                used_ratio = 0.1
+                reset_time = '2030-01-01T17:00:00.000000Z'
+            }
+            limit_month_total = [pscustomobject]@{
+                used_ratio = 0.24
+                reset_time = '2030-01-20T00:00:00.000000Z'
+            }
+        }
+    }
+    $kimiMonthTotalFallbackUsage = ConvertTo-KimiOfficialUsage `
+        -Payload $kimiMonthTotalOnlyPayload `
+        -SampledAt ([DateTimeOffset]'2030-01-01T12:00:00Z')
+    $kimiMonthlyOnlyPayload = [pscustomobject]@{
+        usages = [pscustomobject]@{
+            limit_month_code = [pscustomobject]@{
+                used_ratio = 0.4
+                reset_time = '2030-01-20T00:00:00.000000Z'
+            }
+        }
+    }
+    $kimiMonthlyOnlyUsage = ConvertTo-KimiOfficialUsage `
+        -Payload $kimiMonthlyOnlyPayload `
+        -SampledAt ([DateTimeOffset]'2030-01-01T12:00:00Z')
+    $kimiMonthlyOnlySnapshot = Get-KimiUsageSnapshot `
+        -OfficialUsageOverride $kimiMonthlyOnlyUsage `
+        -SkipOfficialRequest
+    $kimiMalformedMonthPayload = [pscustomobject]@{
+        usages = [pscustomobject]@{
+            limit_month_code = [pscustomobject]@{
+                used_ratio = 'NaN'
+                reset_time = '2030-01-20T00:00:00.000000Z'
+            }
+            limit_month_total = [pscustomobject]@{
+                used_ratio = 0.3
+                reset_time = '2030-01-20T00:00:00.000000Z'
+            }
+        }
+    }
+    $kimiMalformedMonthUsage = ConvertTo-KimiOfficialUsage `
+        -Payload $kimiMalformedMonthPayload `
         -SampledAt ([DateTimeOffset]'2030-01-01T12:00:00Z')
     $kimiLimitsPrecedencePayload = [pscustomobject]@{
         limits = @(
@@ -635,12 +679,15 @@ if ($CheckProviderContracts) {
         DeepSeekBalance = $deepSeekSnapshot.TotalBalance
         DeepSeekBudgetPercent = $deepSeekSnapshot.BudgetPercent
         KimiFiveHourUsedPercent = $kimiUsage.FiveHourWindow.UsedPercent
-        KimiWeeklyUsedPercent = $kimiUsage.WeeklyWindow.UsedPercent
+        KimiSecondaryUsedPercent = $kimiUsage.WeeklyWindow.UsedPercent
+        KimiSecondaryPeriod = $kimiUsage.SecondaryPeriod
+        KimiSecondaryWindowMinutes = $kimiUsage.WeeklyWindow.WindowMinutes
         KimiPlan = $kimiUsage.PlanType
         KimiSnapshotPrimaryPeriod = $kimiSnapshot.PrimaryQuotaPeriod
         KimiSnapshotRemainingPercent = $kimiSnapshot.RemainingPercent
         KimiSnapshotFiveHourRemainingPercent = $kimiSnapshot.FiveHourRemainingPercent
-        KimiSnapshotWeeklyRemainingPercent = $kimiSnapshot.WeeklyRemainingPercent
+        KimiSnapshotSecondaryRemainingPercent = $kimiSnapshot.WeeklyRemainingPercent
+        KimiSnapshotSecondaryPeriod = $kimiSnapshot.SecondaryPeriod
         KimiPlanLabel = Get-KimiPlanLabel -PlanType 'LEVEL_ADVANCED'
         KimiNonFiniteQuotaValuesRejected = (
             $null -eq (ConvertTo-KimiQuotaWindow `
@@ -661,8 +708,35 @@ if ($CheckProviderContracts) {
             $null -eq $kimiExpiredCurrentUsage -and
             $null -ne $kimiCurrentUsage -and
             $kimiCurrentUsage.FiveHourWindow.UsedPercent -eq 10 -and
-            $kimiCurrentUsage.WeeklyWindow.UsedPercent -eq 2 -and
+            [Math]::Abs(
+                [double]$kimiCurrentUsage.WeeklyWindow.UsedPercent - 20
+            ) -lt 0.0001 -and
+            $kimiCurrentUsage.SecondaryPeriod -eq 'Monthly' -and
             [bool]$kimiCurrentUsage.IsCached
+        )
+        KimiMonthTotalFallback = (
+            $null -ne $kimiMonthTotalFallbackUsage -and
+            $kimiMonthTotalFallbackUsage.SecondaryPeriod -eq 'Monthly' -and
+            [Math]::Abs(
+                [double]$kimiMonthTotalFallbackUsage.WeeklyWindow.UsedPercent - 24
+            ) -lt 0.0001
+        )
+        KimiMonthlyOnlyPrimary = (
+            $null -ne $kimiMonthlyOnlySnapshot -and
+            [string]$kimiMonthlyOnlySnapshot.PrimaryQuotaPeriod -eq 'Monthly' -and
+            [string]$kimiMonthlyOnlySnapshot.WindowLabel -eq '每月余量' -and
+            [int]$kimiMonthlyOnlySnapshot.RemainingPercent -eq 60 -and
+            [int]$kimiMonthlyOnlySnapshot.WeeklyRemainingPercent -eq 60 -and
+            -not [bool]$kimiMonthlyOnlySnapshot.FiveHourAvailable -and
+            [bool]$kimiMonthlyOnlySnapshot.WeeklyAvailable -and
+            [string]$kimiMonthlyOnlySnapshot.SecondaryPeriod -eq 'Monthly'
+        )
+        KimiMalformedMonthFallsBack = (
+            $null -ne $kimiMalformedMonthUsage -and
+            $kimiMalformedMonthUsage.SecondaryPeriod -eq 'Monthly' -and
+            [Math]::Abs(
+                [double]$kimiMalformedMonthUsage.WeeklyWindow.UsedPercent - 30
+            ) -lt 0.0001
         )
         KimiUsagesSummaryFallback = (
             $null -ne $kimiUsagesFallbackUsage -and
@@ -672,6 +746,7 @@ if ($CheckProviderContracts) {
             [Math]::Abs(
                 [double]$kimiUsagesFallbackUsage.WeeklyWindow.UsedPercent - 2
             ) -lt 0.0001 -and
+            $kimiUsagesFallbackUsage.SecondaryPeriod -eq 'Weekly' -and
             $kimiUsagesFallbackSnapshot.PrimaryQuotaPeriod -eq 'FiveHour' -and
             $kimiUsagesFallbackSnapshot.FiveHourRemainingPercent -eq 75 -and
             [bool]$kimiUsagesFallbackSnapshot.FiveHourAvailable
@@ -679,6 +754,7 @@ if ($CheckProviderContracts) {
         KimiUsagesWeeklyFallback = (
             $null -ne $kimiUsagesWeeklyFallbackUsage -and
             $null -eq $kimiUsagesWeeklyFallbackUsage.FiveHourWindow -and
+            $kimiUsagesWeeklyFallbackUsage.SecondaryPeriod -eq 'Weekly' -and
             [Math]::Abs(
                 [double]$kimiUsagesWeeklyFallbackUsage.WeeklyWindow.UsedPercent - 40
             ) -lt 0.0001

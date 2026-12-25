@@ -193,10 +193,11 @@ function ConvertTo-UsageHistorySample {
     $codexQuotaPeriod = if (
         [string]$Snapshot.ProviderId -in @('Codex', 'Kimi') -and
         $Snapshot.PSObject.Properties['PrimaryQuotaPeriod'] -and
-        [string]$Snapshot.PrimaryQuotaPeriod -eq 'Weekly'
-    ) { 'Weekly' } else { 'FiveHour' }
+        [string]$Snapshot.PrimaryQuotaPeriod -in @('Weekly', 'Monthly')
+    ) { [string]$Snapshot.PrimaryQuotaPeriod } else { 'FiveHour' }
     if ([string]$Snapshot.ProviderId -in @('Codex', 'Kimi')) {
-        $availabilityProperty = "${codexQuotaPeriod}Available"
+        $fieldPrefix = Get-QuotaPeriodFieldPrefix -Period $codexQuotaPeriod
+        $availabilityProperty = "${fieldPrefix}Available"
         if (
             -not $Snapshot.PSObject.Properties[$availabilityProperty] -or
             -not [bool]$Snapshot.$availabilityProperty
@@ -1741,8 +1742,12 @@ function Get-RapidDropQuotaWindows {
         return $windows
     }
     $settings = Get-UsageAlertSettings -ProviderId $providerId
-    foreach ($period in @('FiveHour', 'Weekly')) {
-        $availableProperty = "${period}Available"
+    $secondaryPeriod = if ($providerId -eq 'Kimi') {
+        Get-SnapshotSecondaryPeriod -Snapshot $Snapshot
+    } else { 'Weekly' }
+    foreach ($period in @('FiveHour', $secondaryPeriod)) {
+        $fieldPrefix = Get-QuotaPeriodFieldPrefix -Period $period
+        $availableProperty = "${fieldPrefix}Available"
         if (
             -not $Snapshot.PSObject.Properties[$availableProperty] -or
             -not [bool]$Snapshot.$availableProperty
@@ -1751,19 +1756,24 @@ function Get-RapidDropQuotaWindows {
         }
         $windows.Add([pscustomobject]@{
             Period = $period
-            Threshold = if ($period -eq 'Weekly') {
-                $settings.RapidWeeklyPercent
-            } else {
+            Threshold = if ($period -eq 'FiveHour') {
                 $settings.RapidFiveHourPercent
+            } else {
+                $settings.RapidWeeklyPercent
             }
         })
     }
     if ($windows.Count -eq 0) {
         # Neither window is available: keep reporting the plan's primary
         # window so the placeholder text still names the right quota.
+        $primaryPeriod = (Get-CodexQuotaPresentation -Snapshot $Snapshot).Period
         $windows.Add([pscustomobject]@{
-            Period = (Get-CodexQuotaPresentation -Snapshot $Snapshot).Period
-            Threshold = $settings.RapidFiveHourPercent
+            Period = $primaryPeriod
+            Threshold = if ($primaryPeriod -eq 'FiveHour') {
+                $settings.RapidFiveHourPercent
+            } else {
+                $settings.RapidWeeklyPercent
+            }
         })
     }
     return $windows
@@ -1779,7 +1789,7 @@ function Measure-RapidUsageDrop {
         [string]$DeepSeekMode = 'Percent',
         [double]$DeepSeekPercent = 10.0,
         [double]$DeepSeekAmount = 10.0,
-        [ValidateSet('', 'FiveHour', 'Weekly')]
+        [ValidateSet('', 'FiveHour', 'Weekly', 'Monthly')]
         [string]$QuotaPeriod = '',
         [DateTimeOffset]$Now = [DateTimeOffset]::Now
     )
@@ -1826,12 +1836,14 @@ function Measure-RapidUsageDrop {
         $threshold = $CodexPercent
         $unit = '%'
         if (-not $quotaPeriod) {
-            $quotaPeriod = if (
-                $Snapshot.PSObject.Properties['PrimaryQuotaPeriod'] -and
-                [string]$Snapshot.PrimaryQuotaPeriod -eq 'Weekly'
-            ) { 'Weekly' } else { 'FiveHour' }
+            $primaryPeriod = if (
+                $Snapshot.PSObject.Properties['PrimaryQuotaPeriod']
+            ) { [string]$Snapshot.PrimaryQuotaPeriod } else { '' }
+            $quotaPeriod = if ($primaryPeriod -in @('Weekly', 'Monthly')) {
+                $primaryPeriod
+            } else { 'FiveHour' }
         }
-        $quotaLabel = if ($quotaPeriod -eq 'Weekly') { '每周' } else { '5 小时' }
+        $quotaLabel = Get-QuotaPeriodLabel -Period $quotaPeriod
         if (-not [bool]$Snapshot.HasProgress) {
             return & $emptyResult $providerId $metricType $threshold $unit `
                 "等待 $providerDisplayName $quotaLabel 余量数据"

@@ -308,7 +308,8 @@ public static class UsageHistoryLogScanner
             provider == "Kimi" &&
             metric == "Percent" &&
             quotaPeriod != "FiveHour" &&
-            quotaPeriod != "Weekly"
+            quotaPeriod != "Weekly" &&
+            quotaPeriod != "Monthly"
         ) {
             return null;
         }
@@ -492,7 +493,7 @@ public static class UsageHistoryLogScanner
 }
 '@
 
-$script:AppVersion = '1.15.0'
+$script:AppVersion = '1.15.1'
 $script:CompactWidth = 80.0
 $script:CompactHeight = 80.0
 $script:EdgeVisibleWidth = 14.0

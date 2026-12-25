@@ -27,7 +27,7 @@
 - 四个内置主题：经典（当前默认）、浅色原生、深色仪表、柔和纸感；悬浮窗右键与托盘均有独立“主题”入口，选择后自动保存
 - 自制 JSON 主题导入，支持导出 AI 主题制作套件（接口说明、JSON Schema、演示数据、示例和四套参考）；见[主题制作说明](docs/THEMES.md)
 - Codex、DeepSeek 与 Kimi Code 三个数据源，可从悬浮窗或通知区域菜单切换
-- 80×80 正方形紧凑悬浮窗：Codex 按套餐显示主额度（Plus 为 5 小时、Pro 各档为每周），Kimi Code 显示 5 小时余量百分比，DeepSeek 显示余额或预算百分比；每周额度已经用完时头部改显示每周额度（0%，标注「每周余量」）
+- 80×80 正方形紧凑悬浮窗：Codex 按套餐显示主额度（Plus 为 5 小时、Pro 各档为每周），Kimi Code 显示 5 小时余量百分比，DeepSeek 显示余额或预算百分比；Codex 每周额度或 Kimi Code 每月额度已经用完时头部改显示对应额度（0%，分别标注「每周余量」「每月余量」）
 - 可选贴边隐藏：拖到屏幕左侧或右侧后自动吸附，只保留贴边的 14px 竖向能量条触发区
 - 贴边后悬停会以滑动动画展示紧凑布局，移开后自动滑回超紧凑布局
 - 常规界面使用低饱和连续色阶；Codex 贴边能量条跟随套餐主额度，每周额度用完时整条变灰，数据缺失时显示灰色未知状态
@@ -48,14 +48,14 @@
 - 官方接口在后台异步刷新，不会阻塞悬浮窗；Plus 的 5 小时窗口缺失时明确显示“5 小时余量未知”，每周窗口用完时顶部改显示每周额度，Pro 则直接使用每周窗口
 - 接口失败时明确显示上次成功数据的采样年龄与失败原因，不把回退数据重复写入历史或用于提醒判断
 - Codex、DeepSeek 与 Kimi Code 对限流、超时和服务端暂时错误使用一致的有界退避重试（上限 30 秒，尊重 `Retry-After`）
-- Kimi Code 与 Codex 共用双周期额度布局：5 小时窗口为主额度、每周配额为补充；5 小时窗口在空闲或刚重置时从 `usages.limit_5h` 摘要继续显示，不会退化为未知；官方接口失败时沿用上次成功数据，过期后显示“余量未知”，不伪装 0%
+- Kimi Code 与 Codex 共用双周期额度布局：5 小时窗口为主额度、长期配额为补充（Codex 为每周，Kimi Code 为每月）；Kimi Code 的月度额度读取 `usages.limit_month_code`（回退 `limit_month_total`），并兼容旧版每周字段；5 小时窗口在空闲或刚重置时从 `usages.limit_5h` 摘要继续显示，不会退化为未知；官方接口失败时沿用上次成功数据，过期后显示“余量未知”，不伪装 0%
 - 从 Kimi Code 本地会话日志汇总今日 Token、最近一轮用量与缓存命中率；401 时提示重新登录 Kimi Code
 - 读取 DeepSeek 官方余额、赠金和充值余额
 - 从 Claude Code 本地日志和 DeepSeek 官方 dsh 的会话统计汇总 DeepSeek 今日与本月累计 Token；Claude Code 日志只计入 `deepseek` 模型，dsh 会话只计入 DeepSeek 模型的累计；未变化的来源直接复用聚合缓存
 - 按 DeepSeek 官方余额的真实变化统计今日花费与本月花费：充值只抬高基线、不计入也不冲抵花费，应用未运行时跨日的余额变化按断档处理
 - DeepSeek API Key 使用 Windows DPAPI 当前用户加密
 - 位置、贴边状态、置顶偏好、当前数据源和全部提醒设置自动保存在本机；提醒设置按数据源分开保存，每个数据源各自一套低余量阈值与快速下降阈值
-- 本地记录脱敏余量样本；Codex 的趋势跟随套餐主额度，低余量提醒与快速下降提醒按 5 小时/每周周期分别判断，样本同样按周期隔离；Kimi Code 同样支持趋势与两类提醒
+- 本地记录脱敏余量样本；Codex 的趋势跟随套餐主额度，低余量提醒与快速下降提醒按 5 小时与长期配额（Codex 每周、Kimi Code 每月）分别判断，样本同样按周期隔离；Kimi Code 同样支持趋势与两类提醒
 - 使用历史跨重启和版本更新持久化，并按本地日期、时区和 UTC 偏移校准
 - 完整页面状态跨重启和版本更新续接，滚动保留 168 小时；相同内容只保存一份，采集时间节点独立保留
 - 可导出或导入合并脱敏使用记录，便于备份、换机和恢复
@@ -244,7 +244,8 @@ Codex 的 `config.toml` 以及 `DEEPSEEK_API_KEY` 环境变量。检测到的密
 
 | 数据源 | 设置项 | 触发条件 |
 |---|---|---|
-| Codex / Kimi Code | 5 小时预算 ___%　每周预算 ___% | 该窗口已用% 超过预算% |
+| Codex | 5 小时预算 ___%　每周预算 ___% | 该窗口已用% 超过预算% |
+| Kimi Code | 5 小时预算 ___%　每月预算 ___% | 该窗口已用% 超过预算% |
 | DeepSeek | 预算基准 ¥___ | 本月实际花费超过该金额 |
 
 超出预算时托盘提醒一次，窗口重置后可再次提醒；详情页显示「预算 40% · 已超 12pp」
@@ -288,7 +289,7 @@ Codex 详情中的今日 Token、输入、输出和缓存均按本机当天可�
 
 DeepSeek 模式每 1 分钟最多请求一次官方 `https://api.deepseek.com/user/balance`。API Key 优先从 `DEEPSEEK_API_KEY` 读取；通过设置窗口保存时，使用 Windows DPAPI `CurrentUser` 加密后写入 `%LOCALAPPDATA%\RemainingMarginFloat\deepseek.json`。首次运行新命名版本时会从旧的 `%LOCALAPPDATA%\CodexMarginFloat` 复制现有配置。应用不读取 CC Switch 密钥或数据库。
 
-Kimi Code 模式每 1 分钟最多请求一次官方配额接口 `{base_url}/usages`（默认 `https://api.kimi.com/coding/v1`，国际区为 `https://api.kimi.ai/coding/v1`），官方接口另有 15 秒快缓存。应用只读使用 Kimi Code（CLI 或 Windows 桌面端）本地的 OAuth 访问令牌或 `config.toml` 中的 API Key 作为 Bearer 凭证，不刷新令牌，也不会把凭据写入应用设置、日志或历史；设置 `KIMI_CODE_HOME` 环境变量时以该目录为准。本地 Token 统计来自 Kimi Code 会话日志 `wire.jsonl` 中的 `usage.record` 记录，并跳过子代理目录。
+Kimi Code 模式每 1 分钟最多请求一次官方配额接口 `{base_url}/usages`（默认 `https://api.kimi.com/coding/v1`，国际区为 `https://api.kimi.ai/coding/v1`），官方接口另有 15 秒快缓存。配额响应包含 5 小时窗口与月度额度（`limit_month_code` / `limit_month_total`；旧版每周字段仍兼容回退）。应用只读使用 Kimi Code（CLI 或 Windows 桌面端）本地的 OAuth 访问令牌或 `config.toml` 中的 API Key 作为 Bearer 凭证，不刷新令牌，也不会把凭据写入应用设置、日志或历史；设置 `KIMI_CODE_HOME` 环境变量时以该目录为准。本地 Token 统计来自 Kimi Code 会话日志 `wire.jsonl` 中的 `usage.record` 记录，并跳过子代理目录。
 
 DeepSeek 公开余额接口不提供 Codex 式周期重置数据。未设置预算基准时，小窗直接显示货币余额，不推导虚假的百分比。
 

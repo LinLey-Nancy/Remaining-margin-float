@@ -586,7 +586,7 @@ $names = @(
     'DetailsResetDate', 'DetailsResetSeparator', 'DetailsResetCountdown',
     'CodexQuotaPanel', 'ProviderMetricPanel',
     'FiveHourQuotaRow', 'QuotaDividerRow', 'WeeklyQuotaRow',
-    'FiveHourQuotaBand', 'QuotaDivider', 'WeeklyQuotaBand',
+    'FiveHourQuotaBand', 'QuotaDivider', 'WeeklyQuotaBand', 'WeeklyQuotaLabel',
     'FiveHourResetText', 'FiveHourUsedValue', 'FiveHourRemainingValue',
     'FiveHourRemainingColumn', 'FiveHourUsedColumn',
     'WeeklyResetText', 'WeeklyUsedValue', 'WeeklyRemainingValue',

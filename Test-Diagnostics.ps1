@@ -283,7 +283,9 @@ Assert-Diagnostic -Condition (
 ) -Message 'DeepSeek versioned pricing catalog'
 Assert-Diagnostic -Condition (
     [Math]::Abs([double]$contracts.KimiFiveHourUsedPercent - 10) -lt 0.0001 -and
-    [Math]::Abs([double]$contracts.KimiWeeklyUsedPercent - 2) -lt 0.0001 -and
+    [Math]::Abs([double]$contracts.KimiSecondaryUsedPercent - 20) -lt 0.0001 -and
+    [string]$contracts.KimiSecondaryPeriod -eq 'Monthly' -and
+    [int]$contracts.KimiSecondaryWindowMinutes -eq 43200 -and
     $contracts.KimiPlan -eq 'LEVEL_ADVANCED' -and
     $contracts.KimiPlanLabel -eq 'Advanced'
 ) -Message 'Kimi official usages response contract fixture'
@@ -291,7 +293,8 @@ Assert-Diagnostic -Condition (
     $contracts.KimiSnapshotPrimaryPeriod -eq 'FiveHour' -and
     $contracts.KimiSnapshotRemainingPercent -eq 90 -and
     $contracts.KimiSnapshotFiveHourRemainingPercent -eq 90 -and
-    $contracts.KimiSnapshotWeeklyRemainingPercent -eq 98
+    $contracts.KimiSnapshotSecondaryRemainingPercent -eq 80 -and
+    $contracts.KimiSnapshotSecondaryPeriod -eq 'Monthly'
 ) -Message 'Kimi snapshot preserves both quota windows'
 Assert-Diagnostic -Condition (
     [bool]$contracts.KimiNonFiniteQuotaValuesRejected
@@ -299,11 +302,16 @@ Assert-Diagnostic -Condition (
 Assert-Diagnostic -Condition (
     [bool]$contracts.KimiCacheDropsExpiredWindows
 ) -Message 'Kimi cached usage is discarded after quota windows expire'
+Assert-Diagnostic -Condition (
+    [bool]$contracts.KimiMonthTotalFallback -and
+    [bool]$contracts.KimiMonthlyOnlyPrimary -and
+    [bool]$contracts.KimiMalformedMonthFallsBack
+) -Message 'Kimi monthly quota fallback and monthly-only primary window'
 
 Assert-Diagnostic -Condition (
     [bool]$contracts.KimiUsagesSummaryFallback -and
     [bool]$contracts.KimiUsagesWeeklyFallback
-) -Message 'Kimi usages summary keeps quota windows when limits are absent'
+) -Message 'Kimi usages summary keeps quota windows when limits are absent (legacy weekly fallback)'
 
 Assert-Diagnostic -Condition (
     [bool]$contracts.KimiLimitsPreferredOverUsagesSummary -and
@@ -680,10 +688,27 @@ Assert-Diagnostic -Condition (
     $transitions.KimiQuotaPanelVisible -eq 'Visible' -and
     $transitions.KimiMetricPanelVisible -eq 'Collapsed' -and
     -not [string]::IsNullOrWhiteSpace([string]$transitions.KimiWeeklyBandText) -and
+    [string]$transitions.KimiSecondaryLabel -eq '每月额度' -and
     [string]$transitions.KimiPlanBadge -eq 'Advanced' -and
     -not [string]::IsNullOrWhiteSpace([string]$transitions.KimiBreakdownTitle) -and
     $transitions.KimiExpandedHeight -eq 522
 ) -Message 'Kimi dual-window quota UI'
+Assert-Diagnostic -Condition (
+    $transitions.KimiMonthlyOnlyLabel -eq '每月余量' -and
+    $transitions.KimiMonthlyOnlyValue -eq '65' -and
+    $transitions.KimiMonthlyOnlyTrendTitle -eq '每月额度趋势' -and
+    $transitions.KimiMonthlyOnlyPanelVisible -eq 'Collapsed'
+) -Message 'Kimi monthly-only quota uses monthly labels'
+Assert-Diagnostic -Condition (
+    $transitions.KimiMonthlyDepletedLabel -eq '每月余量' -and
+    $transitions.KimiMonthlyDepletedValue -eq '0'
+) -Message 'Kimi depleted monthly quota binds the header'
+Assert-Diagnostic -Condition (
+    [string]$transitions.KimiLowAlertMenuText -match '每月' -and
+    @($transitions.KimiLowCheckTitles | Where-Object { $_ -match '每月余量偏低' }).Count -eq 1 -and
+    @($transitions.KimiLowCheckTitles | Where-Object { $_ -match '每周' }).Count -eq 0 -and
+    @($transitions.KimiLowCheckKeys | Where-Object { $_ -match '\|Monthly\|Low$' }).Count -eq 1
+) -Message 'Kimi monthly alert labels and keys'
 Assert-Diagnostic -Condition (
     [bool]$transitions.DeepSeekExpandedLabelVisible -and
     [double]$transitions.DeepSeekLabelProgressGap -ge 0

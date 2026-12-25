@@ -118,9 +118,11 @@ Codex 快照还携带 `FiveHour*` 与 `Weekly*` 两组周期字段，包括可�
 Plus 的 `RemainingPercent` / `HasProgress` 代表 5 小时窗口；`pro` / `prolite` /
 `promax` 代表每周窗口。趋势与历史样本按 `FiveHour` / `Weekly` 隔离，`RemainingPercent`、
 `HasProgress`、`PrimaryQuotaPeriod` 与 `ResetAt` 始终取套餐主窗口。头部展示是
-例外：每周窗口可用且剩余为 0 时，紧凑数字、窗标签、进度条、贴边能量条、重置行
-与托盘文本改绑每周窗口（`Get-CodexQuotaBinding`），但快照字段保持不变，以免把
-每周的 0 写进 5 小时趋势通道。低余量提醒与快速下降提醒按各自配额窗口独立判断。
+例外：长期窗口可用且剩余为 0 时，紧凑数字、窗标签、进度条、贴边能量条、重置行
+与托盘文本改绑该长期窗口（`Get-CodexQuotaBinding`），但快照字段保持不变，以免把
+长期窗口的 0 写进 5 小时趋势通道。低余量提醒与快速下降提醒按各自配额窗口独立判断。
+`Weekly*` 是长期窗口的通用槽位：Codex 存放每周数据；Kimi Code 存放月度数据并用
+`SecondaryPeriod='Monthly'` 标明周期，旧版 Kimi 每周数据则保持 `Weekly`。
 
 KimiProvider（`Providers\KimiProvider.ps1`）从本机 Kimi Code（CLI 或
 Windows 桌面端，两者共用同一数据目录）的本地配置解析
@@ -149,12 +151,18 @@ Kimi 数据根有两种定位模式：默认读取 `%USERPROFILE%\.kimi-code`（
 “余量未知 / 暂无本地记录”），不回退 Windows 侧数据；凭证来源标注相应
 区分为 Kimi Code CLI（WSL · OAuth 登录）/ Kimi Code CLI（WSL
 config.toml）。官方配额接口为 GET `{base_url}/usages`（Bearer
-认证，默认 `https://api.kimi.com/coding/v1`），返回每周配额（已用百分比与
-重置时间）和 300 分钟的 5 小时滚动窗口。`limits[]` 只在 5 小时窗口有活跃
+认证，默认 `https://api.kimi.com/coding/v1`），返回 300 分钟的 5 小时滚动窗口
+与长期配额。Kimi Code 已把长期配额从每周改为每月：优先读取摘要字段
+`usages.limit_month_code`，缺失或非法时回退 `usages.limit_month_total`，周期
+记为 `Monthly`；旧接口的 `usage`（需含 `used`）与 `usages.limit_7d` 每周字段
+仍作兼容回退，周期记为 `Weekly`。`limits[]` 只在 5 小时窗口有活跃
 使用时返回；空闲或刚重置时须回退到摘要字段 `usages.limit_5h`（`used_ratio`
-与 `reset_time`），每周配额同理回退到 `usages.limit_7d`，避免主额度在窗口
-间隙退化为“未知”。快照契约字段与 Codex 对齐：复用
-`FiveHour*` / `Weekly*` 两组周期字段，5 小时窗口为主额度，每周为补充；本地
+与 `reset_time`），避免主额度在窗口间隙退化为“未知”。快照契约字段与 Codex
+对齐：复用 `FiveHour*` / `Weekly*` 两组周期字段（`Weekly*` 为长期窗口槽位，
+Kimi 下存放月度数据并由 `SecondaryPeriod` 标明 `Monthly` / `Weekly`），5 小时
+窗口为主额度，长期窗口为补充；5 小时缺失时由长期窗口作为主额度，
+`PrimaryQuotaPeriod` 随之记为 `Monthly` 或 `Weekly`。Kimi 月度样本在历史、
+提醒与预算中的 `QuotaPeriod` 记为 `Monthly`，与旧版 `Weekly` 样本隔离。本地
 Token 统计解析 `sessions\**\agents\main\wire.jsonl` 的 `usage.record` 记录
 （inputOther/output/inputCacheRead/inputCacheCreation），汇总今日 Token、
 最近一轮与缓存命中率，并跳过子代理目录。官方接口失败时沿用上次成功快照，
@@ -278,8 +286,10 @@ Provider 的响应和日志契约使用 `tests\fixtures` 中的固定脱敏样�
   切换数据源、保存设置与恢复设置后都必须调用 `Sync-ActiveAlertSettings`。
   序列化必须保留嵌套深度（`ConvertTo-SettingsJson`），否则整块设置会被压成字符串。
 - 提醒判定不得依赖当前数据源：低余量检查读快照自带数据源的那套阈值，Codex 与
-  Kimi Code 按 5 小时 / 每周两条独立规则判断、各自去重，DeepSeek 的金额阈值在
-  未设置预算基准时同样有效。诊断从默认值起步，不读取运行机器上的设置文件。
+  Kimi Code 按 5 小时 / 长期配额（Codex 每周、Kimi Code 每月）两条独立规则判断、
+  各自去重，DeepSeek 的金额阈值在未设置预算基准时同样有效。诊断从默认值起步，
+  不读取运行机器上的设置文件。Kimi 的长期配额阈值仍沿用 `LowWeeklyThreshold` /
+  `RapidWeeklyPercent` / `BudgetPercentWeekly` 等既有设置字段，字段名是历史兼容名。
 - 快速下降时间范围限制为 5–1440 分钟；百分比点阈值限制为 0.1–100，金额
   阈值限制为 0.01–1,000,000,000。Codex 与 Kimi Code 固定使用百分比点，
   DeepSeek 可在百分比点与余额金额之间切换，所有规则均原子校验后写入
