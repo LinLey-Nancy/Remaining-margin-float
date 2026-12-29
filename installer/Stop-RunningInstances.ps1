@@ -14,8 +14,13 @@ function Get-RemainingInstances {
     )
 }
 
-$graceDeadline = (Get-Date).AddSeconds(8)
-$forceDeadline = (Get-Date).AddSeconds(30)
+$graceDeadline = (Get-Date).AddSeconds(20)
+
+# MainWindowHandle stays zero for the floating window unless the app is
+# restored from the tray, so any instance still alive after the grace
+# deadline is closed forcefully; the deadline doubles as the visibility
+# window for users who actually see the app.
+$forceDeadline = (Get-Date).AddSeconds(60)
 
 # Hidden background helper instances have no window for the Restart
 # Manager to close, so terminate them before the graceful phase.

@@ -74,6 +74,21 @@ Filename: "{sys}\reg.exe"; Parameters: "DELETE ""HKCU\Software\Microsoft\Windows
 Type: files; Name: "{userstartup}\Remaining Margin Float.lnk"
 
 [Code]
+function IsAutomaticUpdate: Boolean;
+var
+  Index: Integer;
+begin
+  Result := False;
+  for Index := 1 to ParamCount do
+  begin
+    if CompareText(ParamStr(Index), '/RMFAUTORESTART=1') = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
 procedure TerminateRemainingAppInstances;
 var
   ScriptPath: String;
@@ -94,6 +109,10 @@ begin
   end;
   if not FileExists(ScriptPath) then
     Exit;
+  { The helper script contains Chinese comments, so it is shipped without a
+    BOM: Windows PowerShell 5.1 parses UTF-8 files through the ANSI codepage
+    unless the BOM is present, and the BOM it ships with would be stripped by
+    some packaging paths and leave the comments unreadable. }
   Exec(
     ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
     '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' +
@@ -107,7 +126,12 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  TerminateRemainingAppInstances;
+  { The Restart Manager only closes applications with visible windows. The
+    floating window hides its handle, so a running instance is never asked
+    to close and keeps the payload files locked; an unattended install must
+    therefore terminate it here before the file copy starts. }
+  if not IsAutomaticUpdate then
+    TerminateRemainingAppInstances;
   Result := '';
 end;
 
@@ -146,17 +170,9 @@ begin
     TerminateRemainingAppInstances;
 end;
 
+
+
 function ShouldRestartAfterAutomaticUpdate: Boolean;
-var
-  Index: Integer;
 begin
-  Result := False;
-  for Index := 1 to ParamCount do
-  begin
-    if CompareText(ParamStr(Index), '/RMFAUTORESTART=1') = 0 then
-    begin
-      Result := True;
-      Exit;
-    end;
-  end;
+  Result := IsAutomaticUpdate;
 end;

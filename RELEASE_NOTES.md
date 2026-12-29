@@ -1,3 +1,12 @@
+# Remaining Margin Float v1.15.2
+
+## 修复
+
+- 修复应用正在运行时重新安装或覆盖安装会失败的问题。安装程序现在会先关闭正在运行的 Remaining Margin Float，再继续安装
+- 关闭过程给悬浮窗约 20 秒优雅退出时间，超时仍未退出时强制结束，避免文件被占用导致安装报错
+
+---
+
 # Remaining Margin Float v1.15.1
 
 ## 修复
