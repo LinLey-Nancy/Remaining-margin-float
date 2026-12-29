@@ -294,8 +294,10 @@ Assert-Diagnostic -Condition (
     $contracts.KimiSnapshotRemainingPercent -eq 90 -and
     $contracts.KimiSnapshotFiveHourRemainingPercent -eq 90 -and
     $contracts.KimiSnapshotSecondaryRemainingPercent -eq 80 -and
-    $contracts.KimiSnapshotSecondaryPeriod -eq 'Monthly'
-) -Message 'Kimi snapshot preserves both quota windows'
+    $contracts.KimiSnapshotSecondaryPeriod -eq 'Monthly' -and
+    [bool]$contracts.KimiDualLongWindows -and
+    [bool]$contracts.KimiDualSnapshotWindows
+) -Message 'Kimi snapshot preserves both quota windows plus the legacy weekly window'
 Assert-Diagnostic -Condition (
     [bool]$contracts.KimiNonFiniteQuotaValuesRejected
 ) -Message 'Kimi quota parser rejects non-finite and malformed values'
@@ -689,9 +691,13 @@ Assert-Diagnostic -Condition (
     $transitions.KimiMetricPanelVisible -eq 'Collapsed' -and
     -not [string]::IsNullOrWhiteSpace([string]$transitions.KimiWeeklyBandText) -and
     [string]$transitions.KimiSecondaryLabel -eq '每月额度' -and
+    [string]$transitions.KimiWeeklySecondaryBandText -match '后' -and
+    $transitions.KimiFiveHourBandVisible -eq 'Visible' -and
+    $transitions.KimiMonthlyBandVisible -eq 'Visible' -and
+    $transitions.KimiWeeklyBandVisible -eq 'Visible' -and
     [string]$transitions.KimiPlanBadge -eq 'Advanced' -and
     -not [string]::IsNullOrWhiteSpace([string]$transitions.KimiBreakdownTitle) -and
-    $transitions.KimiExpandedHeight -eq 522
+    $transitions.KimiExpandedHeight -eq 570
 ) -Message 'Kimi dual-window quota UI'
 Assert-Diagnostic -Condition (
     $transitions.KimiMonthlyOnlyLabel -eq '每月余量' -and

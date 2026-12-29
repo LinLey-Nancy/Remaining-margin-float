@@ -1,3 +1,16 @@
+# Remaining Margin Float v1.15.3
+
+## 新增
+
+- Kimi Code 现在同时显示「每月额度」和「每周额度」，两个窗口各自显示已用、剩余和刷新时间
+- Kimi Code 双窗口展示时详情面板自动加高，避免内容被裁切
+
+## 修复
+
+- 修复 Pro 套餐下配额面板状态残留的问题
+
+---
+
 # Remaining Margin Float v1.15.2
 
 ## 修复

@@ -38,10 +38,17 @@
             resetCountdown = [string]$DetailsResetCountdown.Text
         }
         weekly = [pscustomobject]@{
-            value = [string]$WeeklyRemainingValue.Text
-            percent = $WeeklyRemainingColumn.Width.Value
-            resetCountdown = [string]$WeeklyResetText.Text
-            visible = ([string]$WeeklyQuotaBand.Visibility -eq 'Visible' -and
+            value = [string]$MonthlyRemainingValue.Text
+            percent = $MonthlyRemainingColumn.Width.Value
+            resetCountdown = [string]$MonthlyResetText.Text
+            visible = ([string]$MonthlyQuotaBand.Visibility -eq 'Visible' -and
+                [string]$CodexQuotaPanel.Visibility -eq 'Visible')
+        }
+        kimiWeekly = [pscustomobject]@{
+            value = [string]$KimiWeeklyRemainingValue.Text
+            percent = $KimiWeeklyRemainingColumn.Width.Value
+            resetCountdown = [string]$KimiWeeklyResetText.Text
+            visible = ([string]$KimiWeeklyQuotaBand.Visibility -eq 'Visible' -and
                 [string]$CodexQuotaPanel.Visibility -eq 'Visible')
         }
         metrics = [pscustomobject]@{

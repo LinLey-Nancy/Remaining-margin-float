@@ -688,6 +688,23 @@ if ($CheckProviderContracts) {
         KimiSnapshotFiveHourRemainingPercent = $kimiSnapshot.FiveHourRemainingPercent
         KimiSnapshotSecondaryRemainingPercent = $kimiSnapshot.WeeklyRemainingPercent
         KimiSnapshotSecondaryPeriod = $kimiSnapshot.SecondaryPeriod
+        KimiDualLongWindows = (
+            $null -ne $kimiUsage.WeeklyFallbackWindow -and
+            [Math]::Abs(
+                [double]$kimiUsage.WeeklyFallbackWindow.UsedPercent - 4
+            ) -lt 0.0001 -and
+            $kimiUsage.WeeklyFallbackWindow.WindowMinutes -eq 10080
+        )
+        KimiDualSnapshotWindows = (
+            [bool]$kimiSnapshot.KimiWeeklyAvailable -and
+            [int]$kimiSnapshot.KimiWeeklyRemainingPercent -eq 96 -and
+            [int]$kimiSnapshot.KimiWeeklyUsedPercent -eq 4 -and
+            -not [string]::IsNullOrWhiteSpace(
+                [string]$kimiSnapshot.KimiWeeklyResetDate) -and
+            [string]$kimiSnapshot.KimiWeeklyResetCountdown -match '后' -and
+            [bool]$kimiSnapshot.WeeklyAvailable -and
+            [int]$kimiSnapshot.WeeklyRemainingPercent -eq 80
+        )
         KimiPlanLabel = Get-KimiPlanLabel -PlanType 'LEVEL_ADVANCED'
         KimiNonFiniteQuotaValuesRejected = (
             $null -eq (ConvertTo-KimiQuotaWindow `
@@ -729,6 +746,7 @@ if ($CheckProviderContracts) {
             [int]$kimiMonthlyOnlySnapshot.WeeklyRemainingPercent -eq 60 -and
             -not [bool]$kimiMonthlyOnlySnapshot.FiveHourAvailable -and
             [bool]$kimiMonthlyOnlySnapshot.WeeklyAvailable -and
+            -not [bool]$kimiMonthlyOnlySnapshot.KimiWeeklyAvailable -and
             [string]$kimiMonthlyOnlySnapshot.SecondaryPeriod -eq 'Monthly'
         )
         KimiMalformedMonthFallsBack = (
@@ -740,6 +758,7 @@ if ($CheckProviderContracts) {
         )
         KimiUsagesSummaryFallback = (
             $null -ne $kimiUsagesFallbackUsage -and
+            $null -eq $kimiUsagesFallbackUsage.WeeklyFallbackWindow -and
             [Math]::Abs(
                 [double]$kimiUsagesFallbackUsage.FiveHourWindow.UsedPercent - 25
             ) -lt 0.0001 -and
@@ -749,11 +768,13 @@ if ($CheckProviderContracts) {
             $kimiUsagesFallbackUsage.SecondaryPeriod -eq 'Weekly' -and
             $kimiUsagesFallbackSnapshot.PrimaryQuotaPeriod -eq 'FiveHour' -and
             $kimiUsagesFallbackSnapshot.FiveHourRemainingPercent -eq 75 -and
+            -not [bool]$kimiUsagesFallbackSnapshot.KimiWeeklyAvailable -and
             [bool]$kimiUsagesFallbackSnapshot.FiveHourAvailable
         )
         KimiUsagesWeeklyFallback = (
             $null -ne $kimiUsagesWeeklyFallbackUsage -and
             $null -eq $kimiUsagesWeeklyFallbackUsage.FiveHourWindow -and
+            $null -eq $kimiUsagesWeeklyFallbackUsage.WeeklyFallbackWindow -and
             $kimiUsagesWeeklyFallbackUsage.SecondaryPeriod -eq 'Weekly' -and
             [Math]::Abs(
                 [double]$kimiUsagesWeeklyFallbackUsage.WeeklyWindow.UsedPercent - 40

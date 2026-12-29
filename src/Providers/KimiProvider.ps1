@@ -487,39 +487,41 @@ function ConvertTo-KimiOfficialUsage {
     # (all Kimi usage); the product-specific entry wins, the total one is a
     # fallback. The legacy usage / limit_7d weekly fields are still accepted
     # when a server or relay has not switched to monthly limits yet.
-    $weeklyWindow = $null
-    $secondaryPeriod = 'Monthly'
+    $monthlyWindow = $null
     foreach ($monthKey in @('limit_month_code', 'limit_month_total')) {
-        if ($weeklyWindow) { break }
-        $weeklyWindow = ConvertTo-KimiUsagesQuotaWindow `
+        if ($monthlyWindow) { break }
+        $monthlyWindow = ConvertTo-KimiUsagesQuotaWindow `
             -Payload $Payload `
             -Name $monthKey `
             -WindowMinutes 43200
     }
-    if (-not $weeklyWindow) {
-        $secondaryPeriod = 'Weekly'
-        $usageDetail = Get-ObjectPropertyValue -Object $Payload -Name 'usage'
-        if ($usageDetail) {
-            $weeklyWindow = ConvertTo-KimiQuotaWindow `
-                -Detail $usageDetail `
-                -WindowMinutes 10080
-        }
-        if (-not $weeklyWindow) {
-            $weeklyWindow = ConvertTo-KimiUsagesQuotaWindow `
-                -Payload $Payload `
-                -Name 'limit_7d' `
-                -WindowMinutes 10080
-        }
+    $weeklyWindow = $null
+    $usageDetail = Get-ObjectPropertyValue -Object $Payload -Name 'usage'
+    if ($usageDetail) {
+        $weeklyWindow = ConvertTo-KimiQuotaWindow `
+            -Detail $usageDetail `
+            -WindowMinutes 10080
     }
-    if (-not $fiveHourWindow -and -not $weeklyWindow) { return $null }
+    if (-not $weeklyWindow) {
+        $weeklyWindow = ConvertTo-KimiUsagesQuotaWindow `
+            -Payload $Payload `
+            -Name 'limit_7d' `
+            -WindowMinutes 10080
+    }
+    $secondaryPeriod = if ($monthlyWindow) { 'Monthly' } else { 'Weekly' }
+    if (-not $fiveHourWindow -and -not $monthlyWindow -and -not $weeklyWindow) {
+        return $null
+    }
 
     $user = Get-ObjectPropertyValue -Object $Payload -Name 'user'
     $membership = Get-ObjectPropertyValue -Object $user -Name 'membership'
     return [pscustomobject]@{
         FiveHourWindow = $fiveHourWindow
-        # Weekly* is the historical long-window slot reused by the snapshot
-        # contract; SecondaryPeriod tells whether it is weekly or monthly.
-        WeeklyWindow = $weeklyWindow
+        # WeeklyWindow is the monthly slot: it holds the monthly quota when the
+        # server reports it, and the legacy weekly quota otherwise. The actual
+        # weekly window is kept in WeeklyFallbackWindow so both are displayed.
+        WeeklyWindow = if ($monthlyWindow) { $monthlyWindow } else { $weeklyWindow }
+        WeeklyFallbackWindow = if ($monthlyWindow) { $weeklyWindow } else { $null }
         SecondaryPeriod = $secondaryPeriod
         PlanType = [string](Get-ObjectPropertyValue `
             -Object $membership `
@@ -550,7 +552,20 @@ function Get-KimiCurrentUsageOverride {
     if ($weeklyWindow -and [long]$weeklyWindow.ResetsAt -le $nowUnixSeconds) {
         $weeklyWindow = $null
     }
-    if (-not $fiveHourWindow -and -not $weeklyWindow) { return $null }
+    $weeklyFallbackWindow = if (
+        $OfficialUsage.PSObject.Properties['WeeklyFallbackWindow']
+    ) {
+        [object]$OfficialUsage.WeeklyFallbackWindow
+    } else { $null }
+    if (
+        $weeklyFallbackWindow -and
+        [long]$weeklyFallbackWindow.ResetsAt -le $nowUnixSeconds
+    ) {
+        $weeklyFallbackWindow = $null
+    }
+    if (-not $fiveHourWindow -and -not $weeklyWindow -and -not $weeklyFallbackWindow) {
+        return $null
+    }
 
     $secondaryPeriod = if (
         $OfficialUsage.PSObject.Properties['SecondaryPeriod'] -and
@@ -561,6 +576,7 @@ function Get-KimiCurrentUsageOverride {
     return [pscustomobject]@{
         FiveHourWindow = $fiveHourWindow
         WeeklyWindow = $weeklyWindow
+        WeeklyFallbackWindow = $weeklyFallbackWindow
         SecondaryPeriod = $secondaryPeriod
         PlanType = [string]$OfficialUsage.PlanType
         UserId = [string]$OfficialUsage.UserId
@@ -937,6 +953,12 @@ function Get-KimiUsageSnapshot {
             WeeklyResetCountdown = '等待每月额度数据'
             WeeklyResetAt = $null
             SecondaryPeriod = 'Monthly'
+            KimiWeeklyAvailable = $false
+            KimiWeeklyUsedPercent = 0
+            KimiWeeklyRemainingPercent = 0
+            KimiWeeklyResetDate = '暂无'
+            KimiWeeklyResetCountdown = '等待每周额度数据'
+            KimiWeeklyResetAt = $null
             ResetCount = '未提供'
             PlanType = ''
             Plan = '--'
@@ -964,8 +986,14 @@ function Get-KimiUsageSnapshot {
 
     $fiveHourWindow = $officialUsage.FiveHourWindow
     $weeklyWindow = $officialUsage.WeeklyWindow
+    $kimiWeeklyWindow = if (
+        $officialUsage.PSObject.Properties['WeeklyFallbackWindow']
+    ) {
+        [object]$officialUsage.WeeklyFallbackWindow
+    } else { $null }
     $hasFiveHour = $null -ne $fiveHourWindow
     $hasWeekly = $null -ne $weeklyWindow
+    $hasKimiWeekly = $null -ne $kimiWeeklyWindow
     $secondaryPeriod = if (
         $officialUsage.PSObject.Properties['SecondaryPeriod'] -and
         [string]$officialUsage.SecondaryPeriod -in @('Weekly', 'Monthly')
@@ -1016,6 +1044,17 @@ function Get-KimiUsageSnapshot {
             Countdown = "等待${secondaryLabel}额度数据"
         }
     }
+    $kimiWeeklyResetText = if ($hasKimiWeekly) {
+        Get-ResetText -UnixSeconds ([long]$kimiWeeklyWindow.ResetsAt)
+    } else {
+        [pscustomobject]@{
+            Date = '暂无'
+            Countdown = '等待每周额度数据'
+        }
+    }
+    $kimiWeeklyUsedPercent = if ($hasKimiWeekly) {
+        [double]$kimiWeeklyWindow.UsedPercent
+    } else { 0.0 }
     $fiveHourUsedPercent = if ($hasFiveHour) {
         [double]$fiveHourWindow.UsedPercent
     } else { 0.0 }
@@ -1057,6 +1096,18 @@ function Get-KimiUsageSnapshot {
         WeeklyResetCountdown = $weeklyResetText.Countdown
         WeeklyResetAt = if ($hasWeekly) {
             [DateTimeOffset]::FromUnixTimeSeconds([long]$weeklyWindow.ResetsAt)
+        } else { $null }
+        KimiWeeklyAvailable = $hasKimiWeekly
+        KimiWeeklyUsedPercent = [Math]::Round($kimiWeeklyUsedPercent)
+        KimiWeeklyRemainingPercent = if ($hasKimiWeekly) {
+            [Math]::Round(100 - $kimiWeeklyUsedPercent)
+        } else { 0 }
+        KimiWeeklyResetDate = $kimiWeeklyResetText.Date
+        KimiWeeklyResetCountdown = $kimiWeeklyResetText.Countdown
+        KimiWeeklyResetAt = if ($hasKimiWeekly) {
+            [DateTimeOffset]::FromUnixTimeSeconds(
+                [long]$kimiWeeklyWindow.ResetsAt
+            )
         } else { $null }
         SecondaryPeriod = $secondaryPeriod
         ResetCount = '未提供'
@@ -1128,6 +1179,12 @@ function Get-KimiUnavailableSnapshot {
         WeeklyResetCountdown = '等待每月额度数据'
         WeeklyResetAt = $null
         SecondaryPeriod = 'Monthly'
+        KimiWeeklyAvailable = $false
+        KimiWeeklyUsedPercent = 0
+        KimiWeeklyRemainingPercent = 0
+        KimiWeeklyResetDate = '暂无'
+        KimiWeeklyResetCountdown = '等待每周额度数据'
+        KimiWeeklyResetAt = $null
         ResetCount = '未提供'
         PlanType = ''
         Plan = '--'
@@ -1176,6 +1233,12 @@ function Get-KimiDemoSnapshot {
         WeeklyResetCountdown = '26 天后'
         WeeklyResetAt = [DateTimeOffset]::Now.AddDays(26)
         SecondaryPeriod = 'Monthly'
+        KimiWeeklyAvailable = $true
+        KimiWeeklyUsedPercent = 9
+        KimiWeeklyRemainingPercent = 91
+        KimiWeeklyResetDate = '9月15日 21:04'
+        KimiWeeklyResetCountdown = '6 天 11 小时后'
+        KimiWeeklyResetAt = [DateTimeOffset]::Now.AddDays(6)
         ResetCount = '未提供'
         PlanType = 'LEVEL_ADVANCED'
         Plan = 'Advanced'

@@ -7,7 +7,7 @@
     MinWidth="80"
     MaxWidth="400"
     MinHeight="80"
-    MaxHeight="560"
+    MaxHeight="570"
     WindowStyle="None"
     ResizeMode="NoResize"
     AllowsTransparency="True"
@@ -412,8 +412,9 @@
                                     <RowDefinition x:Name="FiveHourQuotaRow" Height="*"/>
                                     <RowDefinition x:Name="QuotaDividerRow" Height="5"/>
                                     <RowDefinition x:Name="WeeklyQuotaRow" Height="*"/>
+                                    <RowDefinition x:Name="KimiQuotaDividerRow" Height="0"/>
+                                    <RowDefinition x:Name="MonthlyQuotaRow" Height="0"/>
                                 </Grid.RowDefinitions>
-
                                 <Grid x:Name="FiveHourQuotaBand" Grid.Row="0">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="*"/>
@@ -476,7 +477,7 @@
                                         VerticalAlignment="Center"
                                         Background="{DynamicResource FixedDCE2DC}"/>
 
-                                <Grid x:Name="WeeklyQuotaBand" Grid.Row="2">
+                                <Grid x:Name="KimiWeeklyQuotaBand" Grid.Row="2">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="*"/>
                                         <RowDefinition Height="8"/>
@@ -486,28 +487,27 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="WeeklyQuotaLabel"
-                                               Text="每周额度"
+                                    <TextBlock Text="每周额度"
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource TextPrimary}"
                                                FontFamily="Microsoft YaHei UI"
                                                FontSize="11.5"
                                                FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="WeeklyResetText"
+                                    <TextBlock x:Name="KimiWeeklyResetText"
                                                Grid.Column="1"
                                                Margin="10,0,12,0"
                                                VerticalAlignment="Center"
                                                Text="等待数据"
                                                Style="{StaticResource MetricHintText}"
                                                TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock x:Name="WeeklyUsedValue"
+                                    <TextBlock x:Name="KimiWeeklyUsedValue"
                                                Visibility="Collapsed"
                                                Text="--"/>
                                     <StackPanel Grid.Column="2"
                                                 Orientation="Horizontal"
                                                 HorizontalAlignment="Right"
                                                 VerticalAlignment="Center">
-                                        <TextBlock x:Name="WeeklyRemainingValue"
+                                        <TextBlock x:Name="KimiWeeklyRemainingValue"
                                                    Text="--"
                                                    Foreground="{DynamicResource TextPrimary}"
                                                    FontFamily="Segoe UI Variable Display"
@@ -521,7 +521,7 @@
                                                    FontSize="9.5"
                                                    FontWeight="SemiBold"/>
                                     </StackPanel>
-                                    <Border x:Name="ThemeWeeklyTrack" Grid.Row="1" Grid.ColumnSpan="3"
+                                    <Border x:Name="ThemeKimiWeeklyTrack" Grid.Row="1" Grid.ColumnSpan="3"
                                             Height="3"
                                             VerticalAlignment="Center"
                                             Background="{DynamicResource FixedDCE1DC}"
@@ -529,10 +529,76 @@
                                             ClipToBounds="True">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition x:Name="WeeklyRemainingColumn" Width="0*"/>
-                                                <ColumnDefinition x:Name="WeeklyUsedColumn" Width="100*"/>
+                                                <ColumnDefinition x:Name="KimiWeeklyRemainingColumn" Width="0*"/>
+                                                <ColumnDefinition x:Name="KimiWeeklyUsedColumn" Width="100*"/>
                                             </Grid.ColumnDefinitions>
-                                            <Border x:Name="ThemeWeeklyFill" Background="{DynamicResource Fixed96A39A}"/>
+                                            <Border x:Name="ThemeKimiWeeklyFill" Background="{DynamicResource Fixed96A39A}"/>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+
+                                <Border x:Name="KimiQuotaDivider"
+                                        Grid.Row="3"
+                                        Height="1"
+                                        VerticalAlignment="Center"
+                                        Background="{DynamicResource FixedDCE2DC}"/>
+
+                                <Grid x:Name="MonthlyQuotaBand" Grid.Row="4" Visibility="Collapsed">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="8"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="每月额度"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               FontFamily="Microsoft YaHei UI"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="MonthlyResetText"
+                                               Grid.Column="1"
+                                               Margin="10,0,12,0"
+                                               VerticalAlignment="Center"
+                                               Text="等待数据"
+                                               Style="{StaticResource MetricHintText}"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="MonthlyUsedValue"
+                                               Visibility="Collapsed"
+                                               Text="--"/>
+                                    <StackPanel Grid.Column="2"
+                                                Orientation="Horizontal"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center">
+                                        <TextBlock x:Name="MonthlyRemainingValue"
+                                                   Text="--"
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   FontFamily="Segoe UI Variable Display"
+                                                   FontSize="18"
+                                                   FontWeight="SemiBold"
+                                                   LineHeight="22"/>
+                                        <TextBlock Margin="4,3,0,0"
+                                                   Text="剩余"
+                                                   Foreground="{DynamicResource TextSecondary}"
+                                                   FontFamily="Microsoft YaHei UI"
+                                                   FontSize="9.5"
+                                                   FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <Border x:Name="ThemeMonthlyTrack" Grid.Row="1" Grid.ColumnSpan="3"
+                                            Height="3"
+                                            VerticalAlignment="Center"
+                                            Background="{DynamicResource FixedDCE1DC}"
+                                            CornerRadius="1.5"
+                                            ClipToBounds="True">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition x:Name="MonthlyRemainingColumn" Width="0*"/>
+                                                <ColumnDefinition x:Name="MonthlyUsedColumn" Width="100*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border x:Name="ThemeMonthlyFill" Background="{DynamicResource Fixed96A39A}"/>
                                         </Grid>
                                     </Border>
                                 </Grid>

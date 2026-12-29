@@ -64,8 +64,9 @@ function Apply-RmfThemeDefinition {
         }
     }
     if ($theme.id -ne 'classic') {
-        foreach ($element in @($RemainingValue, $ThemeRingNumber, $WeeklyRemainingValue,
-            $FiveHourRemainingValue, $PrimaryMetricValue, $TodayTokens, $LastTurnTokens, $CacheHit,
+        foreach ($element in @($RemainingValue, $ThemeRingNumber, $KimiWeeklyRemainingValue,
+            $MonthlyRemainingValue, $FiveHourRemainingValue, $PrimaryMetricValue, $TodayTokens,
+            $LastTurnTokens, $CacheHit,
             $ThemeTokenTotal, $ThemeTokenCached)) {
             $element.FontFamily = New-Object Windows.Media.FontFamily($theme.typography.numberFamily)
         }
@@ -101,8 +102,10 @@ function Apply-RmfThemeDefinition {
         foreach ($area in @($Trend5HArea, $Trend7Area)) {
             $area.SetResourceReference([Windows.Shapes.Shape]::FillProperty, 'Fixed244F6B58')
         }
-        $ThemeWeeklyFill.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, 'Fixed96A39A')
-        $WeeklyRemainingValue.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'TextPrimary')
+        $ThemeKimiWeeklyFill.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, 'Fixed96A39A')
+        $KimiWeeklyRemainingValue.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'TextPrimary')
+        $ThemeMonthlyFill.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, 'Fixed96A39A')
+        $MonthlyRemainingValue.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'TextPrimary')
         $ThemeFiveHourFill.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, 'Sage')
         $FiveHourRemainingValue.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'StatusStrong')
     }
@@ -121,10 +124,12 @@ function Apply-RmfThemeDefinition {
             }
         }
         Set-RmfThemeBrush -Key Fixed244F6B58 -Color '#00000000'
-        foreach ($element in @($WeeklyRemainingValue, $FiveHourRemainingValue)) {
+        foreach ($element in @($KimiWeeklyRemainingValue, $MonthlyRemainingValue,
+            $FiveHourRemainingValue)) {
             $element.Foreground = [Windows.SystemColors]::WindowTextBrush
         }
-        foreach ($element in @($ThemeWeeklyFill, $ThemeFiveHourFill)) {
+        foreach ($element in @($ThemeKimiWeeklyFill, $ThemeMonthlyFill,
+            $ThemeFiveHourFill)) {
             $element.Background = [Windows.SystemColors]::HighlightBrush
         }
     }
@@ -323,7 +328,9 @@ function Update-RmfThemeStatus {
     if ($script:ActiveThemeId -eq 'classic') { Update-RmfThemeGauge; return }
     if (-not $script:HighContrast) {
         # Each quota window is colored from its own value, including weekly exhaustion.
-        foreach ($item in @(@($WeeklyRemainingColumn, $ThemeWeeklyFill, $WeeklyRemainingValue),
+        foreach ($item in @(
+            @($MonthlyRemainingColumn, $ThemeMonthlyFill, $MonthlyRemainingValue),
+            @($KimiWeeklyRemainingColumn, $ThemeKimiWeeklyFill, $KimiWeeklyRemainingValue),
             @($FiveHourRemainingColumn, $ThemeFiveHourFill, $FiveHourRemainingValue))) {
             $value = $item[0].Width.Value
             $available = $item[2].Text -notin @('未知', '', '--')
@@ -333,7 +340,7 @@ function Update-RmfThemeStatus {
             $item[2].Foreground = $brush
         }
         $status = Get-RmfThemeStatusPalette $script:RmfThemePercent $script:RmfThemeProgressAvailable
-        $secondary = Get-RmfThemeQuotaColor -Percent $WeeklyRemainingColumn.Width.Value -Available ($WeeklyRemainingValue.Text -notin @('未知','','--'))
+        $secondary = Get-RmfThemeQuotaColor -Percent $MonthlyRemainingColumn.Width.Value -Available ($MonthlyRemainingValue.Text -notin @('未知','','--'))
         $ThemeQuotaCard.Background = New-Object Windows.Media.SolidColorBrush(
             (Get-BlendedColor -From $script:RmfActiveTheme.colors.Surface -To $secondary.ToString() -Amount 0.07))
         $ThemeNotice.Background = New-Object Windows.Media.SolidColorBrush($status.Soft)

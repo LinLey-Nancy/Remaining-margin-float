@@ -83,9 +83,13 @@
                     $label = "$id-$provider-$percent-$expanded"
                     Assert-ThemeCheck ($TokenSummaryCard.Visibility -eq 'Visible' -and $AppVersionText.Parent -eq $FooterStatusText) "$label content restored"
                     Assert-ThemeCheck ($window.ActualWidth -eq $(if ($expanded) {400} else {80})) "$label width"
-                    Assert-ThemeCheck ($window.ActualHeight -eq $(if ($expanded) {
-                        Get-ExpandedHeightForSnapshot $snapshot
-                    } else {80})) "$label height"
+                    $expectedHeight = if ($expanded) {
+                        # Kimi 演示快照带双长期窗口（每月+每周），高度多一行。
+                        if ($provider -eq 'Kimi') { 570 } else {
+                            Get-ExpandedHeightForSnapshot $snapshot
+                        }
+                    } else { 80 }
+                    Assert-ThemeCheck ($window.ActualHeight -eq $expectedHeight) "$label height"
                     Assert-ThemeCheck ([Math]::Abs($script:RmfThemePercent - $percent) -lt 0.01) "$label primary quota"
                     if ($id -ne 'classic') {
                         Assert-ThemeCheck (($ThemeToolbar.Visibility -eq 'Visible') -eq $expanded) "$label toolbar"
@@ -93,7 +97,7 @@
                         Assert-ThemeCheck ([string]$ThemeRail.Visibility -eq $(if ($id -eq 'paper') {'Visible'} else {'Collapsed'})) "$label rail"
                         if ($provider -ne 'DeepSeek') {
                             $expected = Get-RmfThemeQuotaColor -Percent 24
-                            Assert-ThemeCheck ($ThemeWeeklyFill.Background.Color -eq $expected) "$label weekly independent color"
+                            Assert-ThemeCheck ($ThemeMonthlyFill.Background.Color -eq $expected) "$label weekly independent color"
                         }
                     }
                     if ($CaptureDirectory) {

@@ -255,20 +255,21 @@
     $codexQuotaLayoutReady = (
         [string]$CodexQuotaPanel.Visibility -eq 'Visible' -and
         [string]$ProviderMetricPanel.Visibility -eq 'Collapsed' -and
-        [Math]::Abs($QuotaMetricRow.Height.Value - 48) -lt 0.01 -and
-        [string]$FiveHourQuotaBand.Visibility -eq 'Collapsed' -and
-        [string]$QuotaDivider.Visibility -eq 'Collapsed' -and
-        [string]$WeeklyQuotaBand.Visibility -eq 'Visible' -and
-        [string]$WeeklyQuotaBand.VerticalAlignment -eq 'Stretch' -and
-        [double]::IsNaN($WeeklyQuotaBand.Height) -and
-        [string]$WeeklyUsedValue.Visibility -eq 'Collapsed' -and
+        [Math]::Abs($QuotaMetricRow.Height.Value - 96) -lt 0.01 -and
+        [string]$FiveHourQuotaBand.Visibility -eq 'Visible' -and
+        [string]$QuotaDivider.Visibility -eq 'Visible' -and
+        [string]$MonthlyQuotaBand.Visibility -eq 'Visible' -and
+        [string]$KimiWeeklyQuotaBand.Visibility -eq 'Collapsed' -and
+        [string]$MonthlyQuotaBand.VerticalAlignment -eq 'Stretch' -and
+        [double]::IsNaN($MonthlyQuotaBand.Height) -and
+        [string]$MonthlyUsedValue.Visibility -eq 'Collapsed' -and
         [Windows.Automation.AutomationProperties]::GetName(
-            $WeeklyQuotaBand
+            $MonthlyQuotaBand
         ) -match '每周额度，剩余 91%，已用 9%' -and
         $FiveHourUsedValue.Text -eq '32%' -and
         $FiveHourRemainingValue.Text -eq '68%' -and
-        $WeeklyUsedValue.Text -eq '9%' -and
-        $WeeklyRemainingValue.Text -eq '91%' -and
+        $MonthlyUsedValue.Text -eq '9%' -and
+        $MonthlyRemainingValue.Text -eq '91%' -and
         $RemainingValue.Text -eq '68' -and
         $WindowLabel.Text -eq '5 小时余量' -and
         $UsageTrendTitle.Text -eq '5 小时额度趋势' -and
@@ -929,11 +930,9 @@ if ($CheckTransitions) {
         [Math]::Abs((Get-ExpandedHeightForSnapshot -Snapshot $startupLocalSnapshot) - 474) -lt 0.01 -and
         [string]$FiveHourQuotaBand.Visibility -eq 'Collapsed' -and
         [string]$QuotaDivider.Visibility -eq 'Collapsed' -and
-        [string]$WeeklyQuotaBand.Visibility -eq 'Visible' -and
-        [string]$WeeklyQuotaBand.VerticalAlignment -eq 'Stretch' -and
-        [double]::IsNaN($WeeklyQuotaBand.Height) -and
-        $WeeklyUsedValue.Text -eq '4%' -and
-        $WeeklyRemainingValue.Text -eq '96%' -and
+        [string]$MonthlyQuotaBand.Visibility -eq 'Collapsed' -and
+        [string]$KimiWeeklyQuotaBand.Visibility -eq 'Collapsed' -and
+        [string]$MonthlyUsedValue.Visibility -eq 'Collapsed' -and
         $RemainingValue.Text -eq '96' -and
         $WindowLabel.Text -eq '每周余量' -and
         $UsageTrendTitle.Text -eq '每周额度趋势' -and
@@ -950,11 +949,11 @@ if ($CheckTransitions) {
             [double]$QuotaMetricRow.Height.Value,
             [string]$FiveHourQuotaBand.Visibility,
             [string]$QuotaDivider.Visibility,
-            [string]$WeeklyQuotaBand.Visibility,
-            [string]$WeeklyQuotaBand.VerticalAlignment,
-            [double]$WeeklyQuotaBand.Height,
-            [string]$WeeklyUsedValue.Text,
-            [string]$WeeklyRemainingValue.Text,
+            [string]$MonthlyQuotaBand.Visibility,
+            [string]$MonthlyQuotaBand.VerticalAlignment,
+            [double]$MonthlyQuotaBand.Height,
+            [string]$MonthlyUsedValue.Text,
+            [string]$MonthlyRemainingValue.Text,
             [string]$RemainingValue.Text,
             [string]$WindowLabel.Text,
             [string]$UsageTrendTitle.Text,
@@ -1010,12 +1009,12 @@ if ($CheckTransitions) {
         [Math]::Abs($QuotaMetricRow.Height.Value - 48) -lt 0.01 -and
         [string]$FiveHourQuotaBand.Visibility -eq 'Collapsed' -and
         [string]$QuotaDivider.Visibility -eq 'Collapsed' -and
-        [string]$WeeklyQuotaBand.Visibility -eq 'Visible' -and
-        [string]$WeeklyUsedValue.Visibility -eq 'Collapsed' -and
+        [string]$MonthlyQuotaBand.Visibility -eq 'Visible' -and
+        [string]$MonthlyUsedValue.Visibility -eq 'Collapsed' -and
         $FiveHourUsedValue.Text -eq '未知' -and
         $FiveHourRemainingValue.Text -eq '未知' -and
-        $WeeklyUsedValue.Text -eq '4%' -and
-        $WeeklyRemainingValue.Text -eq '96%' -and
+        $MonthlyUsedValue.Text -eq '4%' -and
+        $MonthlyRemainingValue.Text -eq '96%' -and
         [Math]::Abs($UltraRemainingProgressRow.Height.Value) -lt 0.01 -and
         $UltraProgressTrack.ToolTip -eq '5 小时额度未知'
     )
@@ -1170,7 +1169,7 @@ if ($CheckTransitions) {
                 522
         ) -lt 0.01 -and
         [string]$CodexQuotaPanel.Visibility -eq 'Visible' -and
-        [Math]::Abs($QuotaMetricRow.Height.Value - 48) -lt 0.01
+        [Math]::Abs($QuotaMetricRow.Height.Value - 96) -lt 0.01
     )
     $savedTrayNotifyIcon = $script:TrayNotifyIcon
     try {
@@ -1283,7 +1282,7 @@ if ($CheckTransitions) {
                 474
         ) -lt 0.01 -and
         [string]$CodexQuotaPanel.Visibility -eq 'Collapsed' -and
-        [string]$WeeklyQuotaBand.Visibility -eq 'Visible'
+        [string]$MonthlyQuotaBand.Visibility -eq 'Collapsed'
     )
     # The $500 Pro tier ships its own plan_type; it must look exactly like the
     # $200 tier and never fall back to the five-hour headline.
@@ -1303,7 +1302,7 @@ if ($CheckTransitions) {
             (Get-ExpandedHeightForSnapshot -Snapshot $proMaxSnapshot) - 474
         ) -lt 0.01 -and
         [string]$CodexQuotaPanel.Visibility -eq 'Collapsed' -and
-        [string]$WeeklyQuotaBand.Visibility -eq 'Visible'
+        [string]$MonthlyQuotaBand.Visibility -eq 'Collapsed'
     )
     Update-UsageView -Snapshot $plusSnapshot -DisplayOnly
     $startupLocalRapidSuppressed = (
@@ -2155,8 +2154,12 @@ if ($CheckTransitions) {
     $kimiLabel = $WindowLabel.Text
     $kimiQuotaPanelVisible = [string]$CodexQuotaPanel.Visibility
     $kimiMetricPanelVisible = [string]$ProviderMetricPanel.Visibility
-    $kimiWeeklyBandText = $WeeklyResetText.Text
-    $kimiSecondaryLabel = $WeeklyQuotaLabel.Text
+    $kimiWeeklyBandText = $MonthlyResetText.Text
+    $kimiSecondaryLabel = '每月额度'
+    $kimiWeeklySecondaryBandText = $KimiWeeklyResetText.Text
+    $kimiFiveHourBandVisible = [string]$FiveHourQuotaBand.Visibility
+    $kimiMonthlyBandVisible = [string]$MonthlyQuotaBand.Visibility
+    $kimiWeeklyBandVisible = [string]$KimiWeeklyQuotaBand.Visibility
     $kimiPlanBadge = $PlanBadge.Text
     $kimiBreakdownTitle = $BreakdownTitle.Text
     $kimiExpandedHeight = Get-ExpandedHeightForSnapshot -Snapshot $kimiDemoSnapshot
@@ -2463,6 +2466,10 @@ if ($CheckTransitions) {
         KimiMetricPanelVisible = $kimiMetricPanelVisible
         KimiWeeklyBandText = $kimiWeeklyBandText
         KimiSecondaryLabel = $kimiSecondaryLabel
+        KimiWeeklySecondaryBandText = $kimiWeeklySecondaryBandText
+        KimiFiveHourBandVisible = $kimiFiveHourBandVisible
+        KimiMonthlyBandVisible = $kimiMonthlyBandVisible
+        KimiWeeklyBandVisible = $kimiWeeklyBandVisible
         KimiMonthlyOnlyLabel = $kimiMonthlyOnlyLabel
         KimiMonthlyOnlyValue = $kimiMonthlyOnlyValue
         KimiMonthlyOnlyTrendTitle = $kimiMonthlyOnlyTrendTitle
