@@ -314,6 +314,10 @@ Assert-Diagnostic -Condition (
     [bool]$contracts.KimiUsagesSummaryFallback -and
     [bool]$contracts.KimiUsagesWeeklyFallback
 ) -Message 'Kimi usages summary keeps quota windows when limits are absent (legacy weekly fallback)'
+Assert-Diagnostic -Condition (
+    [bool]$contracts.KimiRemainingOnlyWeeklyParsed -and
+    [bool]$contracts.KimiRemainingWindowScalingAndValidation
+) -Message 'Kimi weekly remaining/limit parsing for usage summary without used field'
 
 Assert-Diagnostic -Condition (
     [bool]$contracts.KimiLimitsPreferredOverUsagesSummary -and
@@ -692,13 +696,37 @@ Assert-Diagnostic -Condition (
     -not [string]::IsNullOrWhiteSpace([string]$transitions.KimiWeeklyBandText) -and
     [string]$transitions.KimiSecondaryLabel -eq '每月额度' -and
     [string]$transitions.KimiWeeklySecondaryBandText -match '后' -and
-    $transitions.KimiFiveHourBandVisible -eq 'Visible' -and
+    $transitions.KimiFiveHourBandVisible -eq 'Collapsed' -and
     $transitions.KimiMonthlyBandVisible -eq 'Visible' -and
     $transitions.KimiWeeklyBandVisible -eq 'Visible' -and
+    [int]$transitions.KimiWeeklyBandGridRow -eq 0 -and
+    [int]$transitions.KimiMonthlyBandGridRow -eq 2 -and
+    [string]$transitions.KimiWeeklyTitleText -eq '每周额度' -and
+    [string]$transitions.KimiMonthlyTitleText -eq '每月额度' -and
+    [string]$transitions.KimiWeeklyRemainingText -eq '91%' -and
+    [string]$transitions.KimiMonthlyRemainingText -eq '98%' -and
+    $transitions.KimiHeaderBarRemainingPercent -eq 90 -and
+    $transitions.KimiWeeklyBarRemainingPercent -eq 91 -and
+    $transitions.KimiMonthlyBarRemainingPercent -eq 98 -and
+    [bool]$transitions.KimiQuotaBandsFitInsideCard -and
     [string]$transitions.KimiPlanBadge -eq 'Advanced' -and
     -not [string]::IsNullOrWhiteSpace([string]$transitions.KimiBreakdownTitle) -and
     $transitions.KimiExpandedHeight -eq 570
 ) -Message 'Kimi dual-window quota UI'
+Assert-Diagnostic -Condition (
+    [string]$transitions.KimiLiveHeaderLabel -eq '5 小时余量' -and
+    [string]$transitions.KimiLiveHeaderValue -eq '83' -and
+    [double]$transitions.KimiLiveHeaderBarPercent -eq 83 -and
+    [string]$transitions.KimiLiveWeeklyTitle -eq '每周额度' -and
+    [string]$transitions.KimiLiveWeeklyRemaining -eq '100%' -and
+    [double]$transitions.KimiLiveWeeklyBarPercent -eq 100 -and
+    [string]$transitions.KimiLiveMonthlyTitle -eq '每月额度' -and
+    [string]$transitions.KimiLiveMonthlyRemaining -eq '68%' -and
+    [double]$transitions.KimiLiveMonthlyBarPercent -eq 68 -and
+    $transitions.KimiLiveFiveHourBandVisible -eq 'Collapsed' -and
+    [bool]$transitions.KimiLiveQuotaLayoutReady -and
+    $transitions.KimiLiveExpandedHeight -eq 570
+) -Message 'Kimi live API payload binds 5-hour header and weekly/monthly card bars'
 Assert-Diagnostic -Condition (
     $transitions.KimiMonthlyOnlyLabel -eq '每月余量' -and
     $transitions.KimiMonthlyOnlyValue -eq '65' -and

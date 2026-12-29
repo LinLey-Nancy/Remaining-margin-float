@@ -2163,6 +2163,82 @@ if ($CheckTransitions) {
     $kimiPlanBadge = $PlanBadge.Text
     $kimiBreakdownTitle = $BreakdownTitle.Text
     $kimiExpandedHeight = Get-ExpandedHeightForSnapshot -Snapshot $kimiDemoSnapshot
+    $kimiWeeklyBandGridRow = [Windows.Controls.Grid]::GetRow($KimiWeeklyQuotaBand)
+    $kimiMonthlyBandGridRow = [Windows.Controls.Grid]::GetRow($MonthlyQuotaBand)
+    $kimiWeeklyTitleText = $KimiWeeklyQuotaTitle.Text
+    $kimiMonthlyTitleText = $MonthlyQuotaTitle.Text
+    $kimiWeeklyRemainingText = $KimiWeeklyRemainingValue.Text
+    $kimiMonthlyRemainingText = $MonthlyRemainingValue.Text
+    $kimiHeaderBarRemainingPercent = $RemainingProgressColumn.Width.Value
+    $kimiWeeklyBarRemainingPercent = $KimiWeeklyRemainingColumn.Width.Value
+    $kimiMonthlyBarRemainingPercent = $MonthlyRemainingColumn.Width.Value
+    $wasExpandedBeforeKimiProbe = [bool]$script:IsExpanded
+    Set-ExpandedState -Expanded $true -Immediate
+    Update-UsageView -Snapshot $kimiDemoSnapshot -DisplayOnly
+    $window.UpdateLayout()
+    $getElementBounds = {
+        param($Element)
+        $Element.TransformToVisual($window).TransformBounds(
+            (New-Object Windows.Rect(0, 0, $Element.ActualWidth, $Element.ActualHeight))
+        )
+    }
+    $quotaCardRect = & $getElementBounds $ThemeQuotaCard
+    $weeklyBandRect = & $getElementBounds $KimiWeeklyQuotaBand
+    $monthlyBandRect = & $getElementBounds $MonthlyQuotaBand
+    $kimiQuotaBandsFitInsideCard = (
+        $weeklyBandRect.Top -ge $quotaCardRect.Top - 0.5 -and
+        $weeklyBandRect.Bottom -le $quotaCardRect.Bottom + 0.5 -and
+        $monthlyBandRect.Top -ge $quotaCardRect.Top - 0.5 -and
+        $monthlyBandRect.Bottom -le $quotaCardRect.Bottom + 0.5 -and
+        $weeklyBandRect.Top -lt $monthlyBandRect.Top -and
+        $weeklyBandRect.Bottom -le $monthlyBandRect.Top + 0.5 -and
+        $weeklyBandRect.Height -ge 30 -and
+        $monthlyBandRect.Height -ge 30 -and
+        (& $getElementBounds $KimiWeeklyQuotaTitle).Bottom -le (& $getElementBounds $ThemeKimiWeeklyTrack).Top + 0.5 -and
+        (& $getElementBounds $KimiWeeklyRemainingValue).Bottom -le (& $getElementBounds $ThemeKimiWeeklyTrack).Top + 0.5 -and
+        (& $getElementBounds $MonthlyQuotaTitle).Bottom -le (& $getElementBounds $ThemeMonthlyTrack).Top + 0.5 -and
+        (& $getElementBounds $MonthlyRemainingValue).Bottom -le (& $getElementBounds $ThemeMonthlyTrack).Top + 0.5
+    )
+
+    # End-to-end probe from the real /usages payload shape (weekly usage only
+    # carries limit/remaining) down to the rendered header and card bars.
+    $kimiLivePayloadJson = '{"usage":{"limit":"100","remaining":"100","resetTime":"2030-01-04T14:42:36Z"},"limits":[{"window":{"duration":300,"timeUnit":"TIME_UNIT_MINUTE"},"detail":{"limit":"100","used":"17","remaining":"83","resetTime":"2030-01-01T08:42:36Z"}}],"usages":{"limit_5h":{"used_ratio":0.17,"reset_time":"2030-01-01T08:42:35Z"},"limit_month_code":{"used_ratio":0.32,"reset_time":"2030-01-20T00:00:00Z"}}}'
+    $kimiLiveOfficialUsage = ConvertTo-KimiOfficialUsage `
+        -Payload ($kimiLivePayloadJson | ConvertFrom-Json) `
+        -SampledAt ([DateTimeOffset]::Now)
+    $kimiLiveSnapshot = Get-KimiUsageSnapshot `
+        -OfficialUsageOverride $kimiLiveOfficialUsage `
+        -SkipOfficialRequest
+    Update-UsageView -Snapshot $kimiLiveSnapshot
+    Set-ExpandedState -Expanded $true -Immediate
+    Update-UsageView -Snapshot $kimiLiveSnapshot -DisplayOnly
+    $window.UpdateLayout()
+    $kimiLiveHeaderLabel = $WindowLabel.Text
+    $kimiLiveHeaderValue = $RemainingValue.Text
+    $kimiLiveHeaderBarPercent = $RemainingProgressColumn.Width.Value
+    $kimiLiveWeeklyTitle = $KimiWeeklyQuotaTitle.Text
+    $kimiLiveWeeklyRemaining = $KimiWeeklyRemainingValue.Text
+    $kimiLiveWeeklyBarPercent = $KimiWeeklyRemainingColumn.Width.Value
+    $kimiLiveMonthlyTitle = $MonthlyQuotaTitle.Text
+    $kimiLiveMonthlyRemaining = $MonthlyRemainingValue.Text
+    $kimiLiveMonthlyBarPercent = $MonthlyRemainingColumn.Width.Value
+    $kimiLiveFiveHourBandVisible = [string]$FiveHourQuotaBand.Visibility
+    $kimiLiveExpandedHeight = $window.ActualHeight
+    $kimiLiveQuotaLayoutReady = (
+        [string]$CodexQuotaPanel.Visibility -eq 'Visible' -and
+        [string]$KimiWeeklyQuotaBand.Visibility -eq 'Visible' -and
+        [string]$MonthlyQuotaBand.Visibility -eq 'Visible' -and
+        [string]$QuotaDivider.Visibility -eq 'Visible' -and
+        [Windows.Controls.Grid]::GetRow($KimiWeeklyQuotaBand) -eq 0 -and
+        [Windows.Controls.Grid]::GetRow($QuotaDivider) -eq 1 -and
+        [Windows.Controls.Grid]::GetRow($MonthlyQuotaBand) -eq 2 -and
+        (& $getElementBounds $KimiWeeklyQuotaBand).Bottom -le (& $getElementBounds $MonthlyQuotaBand).Top + 0.5 -and
+        (& $getElementBounds $MonthlyQuotaBand).Bottom -le (& $getElementBounds $ThemeQuotaCard).Bottom + 0.5
+    )
+    if (-not $wasExpandedBeforeKimiProbe) {
+        Set-ExpandedState -Expanded $false -Immediate
+    }
+
 
     # Kimi Code 月额度：5 小时窗口缺失时月度额度应成为主额度并显示「每月」。
     $kimiMonthlyOnlySnapshot = Get-KimiDemoSnapshot
@@ -2482,6 +2558,28 @@ if ($CheckTransitions) {
         KimiPlanBadge = $kimiPlanBadge
         KimiBreakdownTitle = $kimiBreakdownTitle
         KimiExpandedHeight = $kimiExpandedHeight
+        KimiWeeklyBandGridRow = $kimiWeeklyBandGridRow
+        KimiMonthlyBandGridRow = $kimiMonthlyBandGridRow
+        KimiWeeklyTitleText = $kimiWeeklyTitleText
+        KimiMonthlyTitleText = $kimiMonthlyTitleText
+        KimiWeeklyRemainingText = $kimiWeeklyRemainingText
+        KimiMonthlyRemainingText = $kimiMonthlyRemainingText
+        KimiHeaderBarRemainingPercent = $kimiHeaderBarRemainingPercent
+        KimiWeeklyBarRemainingPercent = $kimiWeeklyBarRemainingPercent
+        KimiMonthlyBarRemainingPercent = $kimiMonthlyBarRemainingPercent
+        KimiQuotaBandsFitInsideCard = $kimiQuotaBandsFitInsideCard
+        KimiLiveHeaderLabel = $kimiLiveHeaderLabel
+        KimiLiveHeaderValue = $kimiLiveHeaderValue
+        KimiLiveHeaderBarPercent = $kimiLiveHeaderBarPercent
+        KimiLiveWeeklyTitle = $kimiLiveWeeklyTitle
+        KimiLiveWeeklyRemaining = $kimiLiveWeeklyRemaining
+        KimiLiveWeeklyBarPercent = $kimiLiveWeeklyBarPercent
+        KimiLiveMonthlyTitle = $kimiLiveMonthlyTitle
+        KimiLiveMonthlyRemaining = $kimiLiveMonthlyRemaining
+        KimiLiveMonthlyBarPercent = $kimiLiveMonthlyBarPercent
+        KimiLiveFiveHourBandVisible = $kimiLiveFiveHourBandVisible
+        KimiLiveQuotaLayoutReady = $kimiLiveQuotaLayoutReady
+        KimiLiveExpandedHeight = $kimiLiveExpandedHeight
         DeepSeekExpandedLabelVisible = $deepSeekExpandedLabelVisible
         DeepSeekLabelProgressGap = $deepSeekLabelProgressGap
         DeepSeekCompactValue = $deepSeekCompactValue

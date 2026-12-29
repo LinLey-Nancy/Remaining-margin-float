@@ -426,7 +426,7 @@
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="5 小时"
+                                        <TextBlock x:Name="FiveHourQuotaTitle" Text="5 小时"
                                                    Foreground="{DynamicResource TextPrimary}"
                                                    FontFamily="Microsoft YaHei UI"
                                                    FontSize="11.5"
@@ -487,7 +487,7 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="每周额度"
+                                    <TextBlock x:Name="KimiWeeklyQuotaTitle" Text="每周额度"
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource TextPrimary}"
                                                FontFamily="Microsoft YaHei UI"
@@ -553,7 +553,7 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="每月额度"
+                                    <TextBlock x:Name="MonthlyQuotaTitle" Text="每月额度"
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource TextPrimary}"
                                                FontFamily="Microsoft YaHei UI"

@@ -518,6 +518,38 @@ if ($CheckProviderContracts) {
     $kimiMalformedUsagesUsage = ConvertTo-KimiOfficialUsage `
         -Payload $kimiMalformedUsagesPayload `
         -SampledAt ([DateTimeOffset]'2030-01-01T12:00:00Z')
+    $kimiRemainingOnlyWeeklyPayload = [pscustomobject]@{
+        usage = [pscustomobject]@{
+            limit = '100'
+            remaining = '65'
+            resetTime = '2030-01-08T12:00:00.000000Z'
+        }
+        limits = @()
+        usages = [pscustomobject]@{
+            limit_5h = [pscustomobject]@{
+                used_ratio = 0.17
+                reset_time = '2030-01-01T17:00:00.000000Z'
+            }
+            limit_month_code = [pscustomobject]@{
+                used_ratio = 0.2
+                reset_time = '2030-01-20T00:00:00.000000Z'
+            }
+        }
+    }
+    $kimiRemainingOnlyWeeklyUsage = ConvertTo-KimiOfficialUsage `
+        -Payload $kimiRemainingOnlyWeeklyPayload `
+        -SampledAt ([DateTimeOffset]'2030-01-01T12:00:00Z')
+    $kimiRemainingOnlyWeeklySnapshot = Get-KimiUsageSnapshot `
+        -OfficialUsageOverride $kimiRemainingOnlyWeeklyUsage `
+        -SkipOfficialRequest
+    $kimiScaledRemainingWindow = ConvertTo-KimiQuotaWindow `
+        -Detail ([pscustomobject]@{
+            limit = '200'
+            remaining = '150'
+            resetTime = '2030-01-08T12:00:00.000000Z'
+        }) `
+        -WindowMinutes 10080
+
     # 桌面端登录会写入 [providers."managed:..."] 托管条目（key 可能已过期），
     # 显式配置的 provider 应优先；仅有托管条目时仍使用它。
     $kimiDesktopProviders = @(
@@ -706,6 +738,40 @@ if ($CheckProviderContracts) {
             [int]$kimiSnapshot.WeeklyRemainingPercent -eq 80
         )
         KimiPlanLabel = Get-KimiPlanLabel -PlanType 'LEVEL_ADVANCED'
+        KimiRemainingOnlyWeeklyParsed = (
+            $null -ne $kimiRemainingOnlyWeeklyUsage -and
+            $null -ne $kimiRemainingOnlyWeeklyUsage.WeeklyFallbackWindow -and
+            [Math]::Abs(
+                [double]$kimiRemainingOnlyWeeklyUsage.WeeklyFallbackWindow.UsedPercent - 35
+            ) -lt 0.0001 -and
+            $kimiRemainingOnlyWeeklyUsage.WeeklyFallbackWindow.WindowMinutes -eq 10080 -and
+            [bool]$kimiRemainingOnlyWeeklySnapshot.KimiWeeklyAvailable -and
+            [int]$kimiRemainingOnlyWeeklySnapshot.KimiWeeklyUsedPercent -eq 35 -and
+            [int]$kimiRemainingOnlyWeeklySnapshot.KimiWeeklyRemainingPercent -eq 65 -and
+            [int]$kimiRemainingOnlyWeeklySnapshot.WeeklyUsedPercent -eq 20 -and
+            [int]$kimiRemainingOnlyWeeklySnapshot.WeeklyRemainingPercent -eq 80 -and
+            [string]$kimiRemainingOnlyWeeklySnapshot.PrimaryQuotaPeriod -eq 'FiveHour' -and
+            [int]$kimiRemainingOnlyWeeklySnapshot.FiveHourRemainingPercent -eq 83
+        )
+        KimiRemainingWindowScalingAndValidation = (
+            $null -ne $kimiScaledRemainingWindow -and
+            [Math]::Abs([double]$kimiScaledRemainingWindow.UsedPercent - 25) -lt 0.0001 -and
+            $null -eq (ConvertTo-KimiQuotaWindow `
+                -Detail ([pscustomobject]@{
+                    limit = '100'
+                    remaining = 'NaN'
+                    resetTime = '2030-01-08T12:00:00Z'
+                }) `
+                -WindowMinutes 10080) -and
+            $null -eq (ConvertTo-KimiQuotaWindow `
+                -Detail ([pscustomobject]@{
+                    limit = '0'
+                    remaining = '50'
+                    resetTime = '2030-01-08T12:00:00Z'
+                }) `
+                -WindowMinutes 10080)
+        )
+
         KimiNonFiniteQuotaValuesRejected = (
             $null -eq (ConvertTo-KimiQuotaWindow `
                 -Detail ([pscustomobject]@{

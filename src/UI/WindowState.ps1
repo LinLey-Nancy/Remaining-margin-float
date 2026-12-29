@@ -627,6 +627,66 @@ function Show-ExistingWindow {
     $window.Topmost = $keepTopmost
 }
 
+function Get-QuotaCardBandSpecs {
+    param([AllowNull()][object]$Snapshot)
+
+    if (-not $Snapshot -or [string]$Snapshot.ProviderId -notin @('Codex', 'Kimi')) {
+        return @()
+    }
+    $primaryPeriod = [string](Get-CodexQuotaPresentation -Snapshot $Snapshot).Period
+    if ($primaryPeriod -in @('Weekly', 'Monthly')) {
+        return @()
+    }
+
+    $fiveHourAvailable = [bool](Get-ObjectPropertyValue `
+        -Object $Snapshot -Name 'FiveHourAvailable' -Default $false)
+    $longBandAvailable = [bool](Get-ObjectPropertyValue `
+        -Object $Snapshot -Name 'WeeklyAvailable' -Default $false)
+    $specs = New-Object Collections.Generic.List[object]
+
+    if ([string]$Snapshot.ProviderId -eq 'Codex') {
+        if ($fiveHourAvailable) {
+            $specs.Add([pscustomobject]@{
+                Slot = 'FiveHour'
+                SourcePrefix = 'FiveHour'
+                Label = '5 小时'
+                Title = '5 小时'
+            })
+        }
+        if ($longBandAvailable) {
+            $specs.Add([pscustomobject]@{
+                Slot = 'Monthly'
+                SourcePrefix = 'Weekly'
+                Label = '每周'
+                Title = '每周额度'
+            })
+        }
+        return $specs.ToArray()
+    }
+
+    # Kimi Code 顶部大进度条显示 5 小时，下方卡片只放周额度与月额度两个长窗口。
+    $secondaryPeriod = Get-SnapshotSecondaryPeriod -Snapshot $Snapshot
+    $kimiWeeklyAvailable = [bool](Get-ObjectPropertyValue `
+        -Object $Snapshot -Name 'KimiWeeklyAvailable' -Default $false)
+    if ($kimiWeeklyAvailable -or ($longBandAvailable -and $secondaryPeriod -eq 'Weekly')) {
+        $specs.Add([pscustomobject]@{
+            Slot = 'Weekly'
+            SourcePrefix = $(if ($kimiWeeklyAvailable) { 'KimiWeekly' } else { 'Weekly' })
+            Label = '每周'
+            Title = '每周额度'
+        })
+    }
+    if ($longBandAvailable -and $secondaryPeriod -eq 'Monthly') {
+        $specs.Add([pscustomobject]@{
+            Slot = 'Monthly'
+            SourcePrefix = 'Weekly'
+            Label = '每月'
+            Title = '每月额度'
+        })
+    }
+    return $specs.ToArray()
+}
+
 function Get-ExpandedHeightForSnapshot {
     param([AllowNull()][object]$Snapshot)
 
@@ -637,18 +697,22 @@ function Get-ExpandedHeightForSnapshot {
         return $script:CodexPlusExpandedHeight
     }
     if ($Snapshot -and [string]$Snapshot.ProviderId -eq 'Kimi') {
-        # 双窗口（每月 + 每周）比单窗口多一行配额卡槽，高度随之加 48。
-        if (
-            $Snapshot.PSObject.Properties['KimiWeeklyAvailable'] -and
-            [bool]$Snapshot.KimiWeeklyAvailable
-        ) {
+        $cardBandCount = @(Get-QuotaCardBandSpecs -Snapshot $Snapshot).Count
+        if ($cardBandCount -ge 2) {
             return $script:CodexPlusExpandedHeight + 48
+        }
+        if ($cardBandCount -eq 1) {
+            return $script:CodexPlusExpandedHeight
+        }
+        if ((Get-CodexQuotaPresentation -Snapshot $Snapshot).Period -in @('Weekly', 'Monthly')) {
+            return $script:CodexProExpandedHeight
         }
         return $script:CodexPlusExpandedHeight
     }
 
     return $script:ExpandedHeight
 }
+
 
 function Get-ExpandedPlacement {
     param([double]$TargetHeight = $script:ExpandedHeight)
@@ -3008,7 +3072,9 @@ function Set-CodexQuotaBand {
         $UsedValue,
         $RemainingValue,
         $RemainingColumn,
-        $UsedColumn
+        $UsedColumn,
+        $TitleBlock = $null,
+        [string]$Title = ''
     )
 
     $remaining = if ($Available) {
@@ -3017,6 +3083,9 @@ function Set-CodexQuotaBand {
     $used = if ($Available) {
         [Math]::Max(0.0, [Math]::Min(100.0, $UsedPercent))
     } else { 100.0 }
+    if ($TitleBlock -and -not [string]::IsNullOrWhiteSpace($Title)) {
+        $TitleBlock.Text = $Title
+    }
     $UsedValue.Text = if ($Available) { '{0:0}%' -f $used } else { '未知' }
     $RemainingValue.Text = if ($Available) { '{0:0}%' -f $remaining } else { '未知' }
     $ResetText.Text = if ($Available) { $ResetCountdown } else { $UnknownText }
@@ -3047,6 +3116,7 @@ function Set-CodexQuotaBand {
         [Windows.GridUnitType]::Star
     )
 }
+
 
 function Get-CodexQuotaPresentation {
     param($Snapshot)
@@ -3744,93 +3814,134 @@ function Update-UsageView {
     }
     else {
         $ProviderMetricPanel.Visibility = 'Collapsed'
-        $secondaryPeriod = if ([string]$Snapshot.ProviderId -eq 'Kimi') {
-            Get-SnapshotSecondaryPeriod -Snapshot $Snapshot
-        } else { 'Weekly' }
-        $secondaryLabel = Get-QuotaPeriodLabel -Period $secondaryPeriod
-        $isSecondaryOnlyPlan = $codexPrimaryQuota.Period -in @('Weekly', 'Monthly')
-        $CodexQuotaPanel.Visibility = if ($isSecondaryOnlyPlan) {
-            'Collapsed'
-        } else { 'Visible' }
-        # Kimi Code 现在同时返回月度与每周两个长期窗口：月额度占据原长期
-        # 卡槽（Weekly* 字段、SecondaryPeriod='Monthly'），旧每周额度
-        # 单独进入 KimiWeekly* 卡槽，两者都存在时面板加高一行。
-        $kimiWeeklyAvailable = (
-            [string]$Snapshot.ProviderId -eq 'Kimi' -and
-            $Snapshot.PSObject.Properties['KimiWeeklyAvailable'] -and
-            [bool]$Snapshot.KimiWeeklyAvailable
-        )
-        $longBandAvailable = (
-            $Snapshot.PSObject.Properties['WeeklyAvailable'] -and
-            [bool]$Snapshot.WeeklyAvailable
-        )
-        $longBandLabel = if (
-            [string]$Snapshot.ProviderId -eq 'Kimi' -and
-            $kimiWeeklyAvailable
-        ) {
-            # 双窗口时长期卡槽固定显示月额度，每周窗口由专属卡槽负责。
-            Get-QuotaPeriodLabel -Period 'Monthly'
-        } else { $secondaryLabel }
-        $bandCount = 0
-        if ($codexFiveHourAvailable) { $bandCount++ }
-        if ($longBandAvailable) { $bandCount++ }
-        if ($kimiWeeklyAvailable) { $bandCount++ }
-        if ($bandCount -eq 0) { $bandCount = 1 }
+        $isKimiQuota = [string]$Snapshot.ProviderId -eq 'Kimi'
+        $cardBandSpecs = @(Get-QuotaCardBandSpecs -Snapshot $Snapshot)
+        $cardBandCount = $cardBandSpecs.Count
+        $CodexQuotaPanel.Visibility = if ($cardBandCount -gt 0) {
+            'Visible'
+        } else { 'Collapsed' }
+        # Kimi 卡片内两行紧凑进度条（每周 + 每月）按 44 DIP 分配；Codex 保持 48 DIP。
         $QuotaMetricRow.Height = New-Object Windows.GridLength(
-            $(if ($isSecondaryOnlyPlan) { 0 } else { 48 * $bandCount })
+            $(if ($isKimiQuota) { 44 * $cardBandCount } else { 48 * $cardBandCount })
         )
-        # The header already renders the plan's primary quota and progress.
-        # Plus keeps only the supplemental long quota (weekly for Codex, monthly
-        # for Kimi Code) here; Pro needs no secondary quota card because weekly
-        # is already its primary quota.
         $FiveHourQuotaBand.Visibility = 'Collapsed'
         $QuotaDivider.Visibility = 'Collapsed'
         $KimiWeeklyQuotaBand.Visibility = 'Collapsed'
         $KimiQuotaDivider.Visibility = 'Collapsed'
         $MonthlyQuotaBand.Visibility = 'Collapsed'
-        $FiveHourQuotaBand.VerticalAlignment = 'Stretch'
-        $FiveHourQuotaBand.Height = [double]::NaN
-        $KimiWeeklyQuotaBand.VerticalAlignment = 'Stretch'
-        $KimiWeeklyQuotaBand.Height = [double]::NaN
-        $MonthlyQuotaBand.VerticalAlignment = 'Stretch'
-        $MonthlyQuotaBand.Height = [double]::NaN
+        foreach ($bandElement in @(
+            $FiveHourQuotaBand, $KimiWeeklyQuotaBand, $MonthlyQuotaBand
+        )) {
+            $bandElement.VerticalAlignment = 'Stretch'
+            $bandElement.Height = [double]::NaN
+        }
         $FiveHourQuotaRow.Height = New-Object Windows.GridLength(0)
         $QuotaDividerRow.Height = New-Object Windows.GridLength(0)
         $WeeklyQuotaRow.Height = New-Object Windows.GridLength(0)
         $KimiQuotaDividerRow.Height = New-Object Windows.GridLength(0)
         $MonthlyQuotaRow.Height = New-Object Windows.GridLength(0)
-        $nextBandRow = 0
+
+        # 5 小时数据无论卡片是否显示都照常写入，保持隐藏字段值同步。
+        Set-CodexQuotaBand `
+            -Available $codexFiveHourAvailable `
+            -UsedPercent ([double](Get-ObjectPropertyValue `
+                -Object $Snapshot -Name 'FiveHourUsedPercent' -Default 0)) `
+            -RemainingPercent $codexFiveHourRemaining `
+            -ResetDate ([string](Get-ObjectPropertyValue `
+                -Object $Snapshot -Name 'FiveHourResetDate' -Default '暂无')) `
+            -ResetCountdown ([string](Get-ObjectPropertyValue `
+                -Object $Snapshot -Name 'FiveHourResetCountdown' `
+                -Default '等待 5 小时额度数据')) `
+            -UnknownText '等待 5 小时额度数据' `
+            -Label '5 小时' `
+            -Band $FiveHourQuotaBand `
+            -ResetText $FiveHourResetText `
+            -UsedValue $FiveHourUsedValue `
+            -RemainingValue $FiveHourRemainingValue `
+            -RemainingColumn $FiveHourRemainingColumn `
+            -UsedColumn $FiveHourUsedColumn `
+            -TitleBlock $FiveHourQuotaTitle `
+            -Title '5 小时'
+
+        # 可见卡槽按顺序放入网格行 0、2（分隔线占行 1），行高与实际位置同步设置。
+        $quotaRowDefinitions = @(
+            $FiveHourQuotaRow, $QuotaDividerRow, $WeeklyQuotaRow,
+            $KimiQuotaDividerRow, $MonthlyQuotaRow
+        )
         $starLength = New-Object Windows.GridLength(
             1,
             [Windows.GridUnitType]::Star
         )
         $dividerLength = New-Object Windows.GridLength(5)
-        # Pro 等「仅长期窗口」套餐整个面板折叠，但卡槽状态必须照样重置，
-        # 否则从 Plus 切回 Pro 时会残留上一布局。
-        if (-not $isSecondaryOnlyPlan) {
-            if ($codexFiveHourAvailable) {
-                $FiveHourQuotaRow.Height = $starLength
+        for ($bandIndex = 0; $bandIndex -lt $cardBandCount; $bandIndex++) {
+            $spec = $cardBandSpecs[$bandIndex]
+            $gridRow = $bandIndex * 2
+            if ($bandIndex -gt 0) {
+                $quotaRowDefinitions[$gridRow - 1].Height = $dividerLength
+                [Windows.Controls.Grid]::SetRow($QuotaDivider, ($gridRow - 1))
+                $QuotaDivider.Visibility = 'Visible'
+            }
+            $quotaRowDefinitions[$gridRow].Height = $starLength
+
+            if ($spec.Slot -eq 'FiveHour') {
+                [Windows.Controls.Grid]::SetRow($FiveHourQuotaBand, $gridRow)
                 $FiveHourQuotaBand.Visibility = 'Visible'
-                $nextBandRow++
+                continue
             }
-            if ($longBandAvailable) {
-                if ($nextBandRow -gt 0) {
-                    $QuotaDividerRow.Height = $dividerLength
-                    $QuotaDivider.Visibility = 'Visible'
-                    $nextBandRow++
-                }
-                $WeeklyQuotaRow.Height = $starLength
-                $nextBandRow++
-            }
-            if ($kimiWeeklyAvailable) {
-                if ($nextBandRow -gt 0) {
-                    $KimiQuotaDividerRow.Height = $dividerLength
-                    $KimiQuotaDivider.Visibility = 'Visible'
-                    $nextBandRow++
-                }
-                $MonthlyQuotaRow.Height = $starLength
+
+            $prefix = [string]$spec.SourcePrefix
+            $unknownText = '等待{0}额度数据' -f $spec.Label
+            $bandAvailable = [bool](Get-ObjectPropertyValue `
+                -Object $Snapshot -Name "${prefix}Available" -Default $false)
+            $bandUsed = [double](Get-ObjectPropertyValue `
+                -Object $Snapshot -Name "${prefix}UsedPercent" -Default 0)
+            $bandRemaining = [double](Get-ObjectPropertyValue `
+                -Object $Snapshot -Name "${prefix}RemainingPercent" -Default 0)
+            $bandResetDate = [string](Get-ObjectPropertyValue `
+                -Object $Snapshot -Name "${prefix}ResetDate" -Default '暂无')
+            $bandResetCountdown = [string](Get-ObjectPropertyValue `
+                -Object $Snapshot -Name "${prefix}ResetCountdown" `
+                -Default $unknownText)
+
+            if ($spec.Slot -eq 'Weekly') {
+                [Windows.Controls.Grid]::SetRow($KimiWeeklyQuotaBand, $gridRow)
                 $KimiWeeklyQuotaBand.Visibility = 'Visible'
-                $nextBandRow++
+                Set-CodexQuotaBand `
+                    -Available $bandAvailable `
+                    -UsedPercent $bandUsed `
+                    -RemainingPercent $bandRemaining `
+                    -ResetDate $bandResetDate `
+                    -ResetCountdown $bandResetCountdown `
+                    -UnknownText $unknownText `
+                    -Label ([string]$spec.Label) `
+                    -Band $KimiWeeklyQuotaBand `
+                    -ResetText $KimiWeeklyResetText `
+                    -UsedValue $KimiWeeklyUsedValue `
+                    -RemainingValue $KimiWeeklyRemainingValue `
+                    -RemainingColumn $KimiWeeklyRemainingColumn `
+                    -UsedColumn $KimiWeeklyUsedColumn `
+                    -TitleBlock $KimiWeeklyQuotaTitle `
+                    -Title ([string]$spec.Title)
+            }
+            else {
+                [Windows.Controls.Grid]::SetRow($MonthlyQuotaBand, $gridRow)
+                $MonthlyQuotaBand.Visibility = 'Visible'
+                Set-CodexQuotaBand `
+                    -Available $bandAvailable `
+                    -UsedPercent $bandUsed `
+                    -RemainingPercent $bandRemaining `
+                    -ResetDate $bandResetDate `
+                    -ResetCountdown $bandResetCountdown `
+                    -UnknownText $unknownText `
+                    -Label ([string]$spec.Label) `
+                    -Band $MonthlyQuotaBand `
+                    -ResetText $MonthlyResetText `
+                    -UsedValue $MonthlyUsedValue `
+                    -RemainingValue $MonthlyRemainingValue `
+                    -RemainingColumn $MonthlyRemainingColumn `
+                    -UsedColumn $MonthlyUsedColumn `
+                    -TitleBlock $MonthlyQuotaTitle `
+                    -Title ([string]$spec.Title)
             }
         }
         if ($script:IsExpanded) {
@@ -3843,88 +3954,7 @@ function Update-UsageView {
             }
         }
         $UsageTrendTitle.Text = "$($codexPrimaryQuota.Label)额度趋势"
-        Set-CodexQuotaBand `
-            -Available $codexFiveHourAvailable `
-            -UsedPercent ([double](Get-ObjectPropertyValue `
-                -Object $Snapshot `
-                -Name 'FiveHourUsedPercent' `
-                -Default 0)) `
-            -RemainingPercent $codexFiveHourRemaining `
-            -ResetDate ([string](Get-ObjectPropertyValue `
-                -Object $Snapshot `
-                -Name 'FiveHourResetDate' `
-                -Default '暂无')) `
-            -ResetCountdown ([string](Get-ObjectPropertyValue `
-                -Object $Snapshot `
-                -Name 'FiveHourResetCountdown' `
-                -Default '等待 5 小时额度数据')) `
-            -UnknownText '等待 5 小时额度数据' `
-            -Label '5 小时' `
-            -Band $FiveHourQuotaBand `
-            -ResetText $FiveHourResetText `
-            -UsedValue $FiveHourUsedValue `
-            -RemainingValue $FiveHourRemainingValue `
-            -RemainingColumn $FiveHourRemainingColumn `
-            -UsedColumn $FiveHourUsedColumn
-        # 长期窗口（Codex 每周 / Kimi Code 每月）占据面板第二行；Kimi
-        # 的旧每周窗口单独追加为第三行。可见性由上方布局循环统一控制。
-        if ($longBandAvailable -and -not $isSecondaryOnlyPlan) {
-            $MonthlyQuotaBand.Visibility = 'Visible'
-        }
-        Set-CodexQuotaBand `
-            -Available $longBandAvailable `
-            -UsedPercent ([double](Get-ObjectPropertyValue `
-                -Object $Snapshot `
-                -Name 'WeeklyUsedPercent' `
-                -Default 0)) `
-            -RemainingPercent ([double](Get-ObjectPropertyValue `
-                -Object $Snapshot `
-                -Name 'WeeklyRemainingPercent' `
-                -Default 0)) `
-            -ResetDate ([string](Get-ObjectPropertyValue `
-                -Object $Snapshot `
-                -Name 'WeeklyResetDate' `
-                -Default '暂无')) `
-            -ResetCountdown ([string](Get-ObjectPropertyValue `
-                -Object $Snapshot `
-                -Name 'WeeklyResetCountdown' `
-                -Default "等待${longBandLabel}额度数据")) `
-            -UnknownText "等待${longBandLabel}额度数据" `
-            -Label $longBandLabel `
-            -Band $MonthlyQuotaBand `
-            -ResetText $MonthlyResetText `
-            -UsedValue $MonthlyUsedValue `
-            -RemainingValue $MonthlyRemainingValue `
-            -RemainingColumn $MonthlyRemainingColumn `
-            -UsedColumn $MonthlyUsedColumn
-        if ($kimiWeeklyAvailable) {
-            Set-CodexQuotaBand `
-                -Available $true `
-                -UsedPercent ([double](Get-ObjectPropertyValue `
-                    -Object $Snapshot `
-                    -Name 'KimiWeeklyUsedPercent' `
-                    -Default 0)) `
-                -RemainingPercent ([double](Get-ObjectPropertyValue `
-                    -Object $Snapshot `
-                    -Name 'KimiWeeklyRemainingPercent' `
-                    -Default 0)) `
-                -ResetDate ([string](Get-ObjectPropertyValue `
-                    -Object $Snapshot `
-                    -Name 'KimiWeeklyResetDate' `
-                    -Default '暂无')) `
-                -ResetCountdown ([string](Get-ObjectPropertyValue `
-                    -Object $Snapshot `
-                    -Name 'KimiWeeklyResetCountdown' `
-                    -Default '等待每周额度数据')) `
-                -UnknownText '等待每周额度数据' `
-                -Label '每周' `
-                -Band $KimiWeeklyQuotaBand `
-                -ResetText $KimiWeeklyResetText `
-                -UsedValue $KimiWeeklyUsedValue `
-                -RemainingValue $KimiWeeklyRemainingValue `
-                -RemainingColumn $KimiWeeklyRemainingColumn `
-                -UsedColumn $KimiWeeklyUsedColumn
-        }
+
         $CompactPrefix.Text = ''
         $RemainingValue.Text = if ($codexQuotaBinding.Available) {
             [string][int]$codexQuotaBinding.RemainingPercent

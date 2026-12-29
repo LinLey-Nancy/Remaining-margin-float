@@ -589,6 +589,7 @@ $names = @(
     'KimiQuotaDividerRow', 'MonthlyQuotaRow',
     'FiveHourQuotaBand', 'QuotaDivider', 'KimiWeeklyQuotaBand',
     'KimiQuotaDivider', 'MonthlyQuotaBand',
+    'FiveHourQuotaTitle', 'KimiWeeklyQuotaTitle', 'MonthlyQuotaTitle',
     'FiveHourResetText', 'FiveHourUsedValue', 'FiveHourRemainingValue',
     'FiveHourRemainingColumn', 'FiveHourUsedColumn',
     'KimiWeeklyResetText', 'KimiWeeklyUsedValue', 'KimiWeeklyRemainingValue',

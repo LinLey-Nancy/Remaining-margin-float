@@ -410,9 +410,50 @@ function ConvertTo-KimiQuotaWindow {
     if (-not $Detail -or $WindowMinutes -le 0) { return $null }
     $usedText = [string](Get-ObjectPropertyValue -Object $Detail -Name 'used' -Default '')
     $resetText = [string](Get-ObjectPropertyValue -Object $Detail -Name 'resetTime' -Default '')
-    if ([string]::IsNullOrWhiteSpace($usedText) -or
-        [string]::IsNullOrWhiteSpace($resetText)) {
+    if ([string]::IsNullOrWhiteSpace($resetText)) {
         return $null
+    }
+
+    if ([string]::IsNullOrWhiteSpace($usedText)) {
+        # Weekly summary usage entries expose remaining + limit instead of used.
+        $remainingText = [string](Get-ObjectPropertyValue -Object $Detail -Name 'remaining' -Default '')
+        if ([string]::IsNullOrWhiteSpace($remainingText)) { return $null }
+        $remainingNumber = 0.0
+        $limitNumber = 100.0
+        if (-not [double]::TryParse(
+            $remainingText,
+            [Globalization.NumberStyles]::Float,
+            [Globalization.CultureInfo]::InvariantCulture,
+            [ref]$remainingNumber
+        )) {
+            return $null
+        }
+        $limitText = [string](Get-ObjectPropertyValue -Object $Detail -Name 'limit' -Default '')
+        if (-not [string]::IsNullOrWhiteSpace($limitText) -and
+            -not [double]::TryParse(
+                $limitText,
+                [Globalization.NumberStyles]::Float,
+                [Globalization.CultureInfo]::InvariantCulture,
+                [ref]$limitNumber
+            )) {
+            return $null
+        }
+        if (
+            [double]::IsNaN($remainingNumber) -or
+            [double]::IsInfinity($remainingNumber) -or
+            $remainingNumber -lt 0 -or
+            [double]::IsNaN($limitNumber) -or
+            [double]::IsInfinity($limitNumber) -or
+            $limitNumber -le 0
+        ) {
+            return $null
+        }
+        $derivedUsedPercent = ($limitNumber - $remainingNumber) / $limitNumber * 100.0
+        return ConvertTo-QuotaWindowValue `
+            -UsedValue $derivedUsedPercent `
+            -ResetText $resetText `
+            -WindowMinutes $WindowMinutes `
+            -PercentScale 1.0
     }
 
     return ConvertTo-QuotaWindowValue `
