@@ -1,4 +1,8 @@
-﻿function Get-WindowWorkArea {
+﻿$script:CurrentSurfaceRadius = 10.0
+$script:SealPercent = 100.0
+$script:SealAvailable = $true
+$script:SealIsBalanceSurface = $false
+function Get-WindowWorkArea {
     try {
         $helper = New-Object System.Windows.Interop.WindowInteropHelper($window)
         if ($helper.Handle -ne [IntPtr]::Zero) {
@@ -282,8 +286,8 @@ function Set-EdgeDockChrome {
 
     # Docking must not reshape the card. Only the hidden-state chrome becomes
     # transparent so the energy rail reads as a focused edge affordance.
-    $Surface.CornerRadius = New-Object Windows.CornerRadius($script:RmfActiveTheme.shape.windowRadius)
-    $HoverHalo.CornerRadius = New-Object Windows.CornerRadius($script:RmfActiveTheme.shape.windowRadius + 1)
+    $Surface.CornerRadius = New-Object Windows.CornerRadius($script:CurrentSurfaceRadius)
+    $HoverHalo.CornerRadius = New-Object Windows.CornerRadius($script:CurrentSurfaceRadius + 1)
 
     $SurfaceShadow.BeginAnimation(
         [Windows.Media.Effects.DropShadowEffect]::OpacityProperty,
@@ -313,7 +317,7 @@ function Set-EdgeDockChrome {
                 }))
             )
         }
-        $SurfaceShadow.Opacity = if ($script:IsPointerOverSurface) { 0.11 } else { 0.07 }
+        $SurfaceShadow.Opacity = if ($script:IsPointerOverSurface) { $script:ShadowHoverOpacity } else { $script:ShadowBaseOpacity }
         $HoverHalo.Opacity = if ($script:IsPointerOverSurface) { 0.46 } else { 0 }
     }
 }
@@ -470,8 +474,8 @@ function Clear-EdgeDock {
     $UltraCompactPanel.Margin = New-Object Windows.Thickness(0)
     $Surface.Margin = New-Object Windows.Thickness(0)
     $HoverHalo.Margin = New-Object Windows.Thickness(-1)
-    $Surface.CornerRadius = New-Object Windows.CornerRadius($script:RmfActiveTheme.shape.windowRadius)
-    $HoverHalo.CornerRadius = New-Object Windows.CornerRadius(17)
+    $Surface.CornerRadius = New-Object Windows.CornerRadius($script:CurrentSurfaceRadius)
+    $HoverHalo.CornerRadius = New-Object Windows.CornerRadius($script:CurrentSurfaceRadius + 1)
     $Surface.Background = if ($script:HighContrast) {
         [Windows.SystemColors]::WindowBrush
     } else {
@@ -731,6 +735,77 @@ function Get-ExpandedPlacement {
         -WorkBottom $workArea.Bottom
 }
 
+function Set-HeaderGeometry {
+    param([bool]$Expanded)
+
+    $starLength = New-Object Windows.GridLength(1, [Windows.GridUnitType]::Star)
+    $zeroLength = New-Object Windows.GridLength(0)
+    if ($Expanded) {
+        $ThemeHeaderRow.Height = New-Object Windows.GridLength(108)
+        $CompactDivider.Visibility = 'Visible'
+        $CompactDivider.Opacity = 1
+        $CompactDividerRow.Height = New-Object Windows.GridLength(1)
+        $DetailsRow.Height = $starLength
+        $Surface.CornerRadius = New-Object Windows.CornerRadius(12)
+        $script:CurrentSurfaceRadius = 12.0
+        $Surface.BorderThickness = New-Object Windows.Thickness(1)
+        $CompactHit.Padding = New-Object Windows.Thickness(16, 9, 16, 6)
+        $CompactProgressRow.Height = New-Object Windows.GridLength(23)
+        $ProgressTrack.Margin = New-Object Windows.Thickness(0)
+        $ProgressTrack.Height = 3
+        $RemainingSummaryPanel.HorizontalAlignment = [Windows.HorizontalAlignment]::Left
+        $RemainingNumberPanel.HorizontalAlignment = [Windows.HorizontalAlignment]::Left
+        $RemainingSummaryPanel.VerticalAlignment = [Windows.VerticalAlignment]::Center
+        $RemainingValue.FontSize = 42
+        $RemainingValue.LineHeight = 44
+        $CompactPrefix.FontSize = 20
+        $CompactSuffix.FontSize = 20
+        $CompactPrefix.Margin = New-Object Windows.Thickness(0, 0, 2, 5)
+        $CompactSuffix.Margin = New-Object Windows.Thickness(3, 0, 0, 5)
+        $WindowLabel.HorizontalAlignment = [Windows.HorizontalAlignment]::Left
+        $WindowLabel.MaxWidth = 200
+    }
+    else {
+        $ThemeHeaderRow.Height = New-Object Windows.GridLength(68)
+        $CompactDivider.Visibility = 'Collapsed'
+        $CompactDividerRow.Height = $zeroLength
+        $DetailsRow.Height = $zeroLength
+        $Surface.CornerRadius = New-Object Windows.CornerRadius(11)
+        $script:CurrentSurfaceRadius = 11.0
+        $Surface.BorderThickness = New-Object Windows.Thickness(1)
+        $CompactHit.Padding = New-Object Windows.Thickness(4, 5, 4, 5)
+        $CompactProgressRow.Height = New-Object Windows.GridLength(8)
+        $ProgressTrack.Margin = New-Object Windows.Thickness(6, 0, 6, 0)
+        $ProgressTrack.Height = 3
+        $RemainingSummaryPanel.HorizontalAlignment = [Windows.HorizontalAlignment]::Center
+        $RemainingNumberPanel.HorizontalAlignment = [Windows.HorizontalAlignment]::Center
+        $RemainingSummaryPanel.VerticalAlignment = [Windows.VerticalAlignment]::Center
+        $RemainingValue.FontSize = 28
+        $RemainingValue.LineHeight = 30
+        $CompactPrefix.FontSize = 12
+        $CompactSuffix.FontSize = 12
+        $CompactPrefix.Margin = New-Object Windows.Thickness(0, 0, 1, 3)
+        $CompactSuffix.Margin = New-Object Windows.Thickness(2, 0, 0, 3)
+        $WindowLabel.HorizontalAlignment = [Windows.HorizontalAlignment]::Center
+        $WindowLabel.MaxWidth = 58
+    }
+
+    $borderBrush = $window.Resources['Border']
+    if ($borderBrush -is [Windows.Media.SolidColorBrush]) {
+        $script:CurrentSurfaceBorderColor = $borderBrush.Color.ToString()
+    }
+    if ($script:HighContrast) {
+        $Surface.BorderBrush = [Windows.SystemColors]::ActiveBorderBrush
+    }
+    elseif ($script:IsPointerOverSurface) {
+        $Surface.BorderBrush = New-Object Windows.Media.SolidColorBrush(
+            [Windows.Media.ColorConverter]::ConvertFromString($script:CurrentHoverBorderColor)
+        )
+    } else {
+        $Surface.BorderBrush = $borderBrush
+    }
+}
+
 function Set-ExpandedState {
     param(
         [bool]$Expanded,
@@ -776,17 +851,7 @@ function Set-ExpandedState {
         # The collapse control sits in the window corner, outside the detail
         # panel, so its visibility follows the expanded state directly.
         $CloseButton.Visibility = 'Visible'
-        $CompactHit.Padding = New-Object Windows.Thickness(9, 7, 9, 2)
-        $CompactProgressRow.Height = New-Object Windows.GridLength(23)
-        $RemainingSummaryPanel.HorizontalAlignment =
-            [Windows.HorizontalAlignment]::Left
-        $RemainingNumberPanel.HorizontalAlignment =
-            [Windows.HorizontalAlignment]::Left
-        $RemainingValue.FontSize = 34
-        $RemainingValue.LineHeight = 37
-        $CompactPrefix.FontSize = 12
-        $CompactSuffix.FontSize = 12
-        $WindowLabel.HorizontalAlignment = [Windows.HorizontalAlignment]::Left
+        Set-HeaderGeometry -Expanded $true
         if ($Immediate) {
             $DetailsPanel.BeginAnimation([Windows.UIElement]::OpacityProperty, $null)
             $DetailsPanel.Opacity = 1
@@ -809,17 +874,7 @@ function Set-ExpandedState {
         $ExpandedWindowLabel.Visibility = 'Collapsed'
         $CloseButton.Visibility = 'Collapsed'
         $WindowLabel.Visibility = 'Visible'
-        $CompactHit.Padding = New-Object Windows.Thickness(7, 5, 7, 5)
-        $CompactProgressRow.Height = New-Object Windows.GridLength(12)
-        $RemainingSummaryPanel.HorizontalAlignment =
-            [Windows.HorizontalAlignment]::Center
-        $RemainingNumberPanel.HorizontalAlignment =
-            [Windows.HorizontalAlignment]::Center
-        $RemainingValue.FontSize = 23
-        $RemainingValue.LineHeight = 26
-        $CompactPrefix.FontSize = 9
-        $CompactSuffix.FontSize = 9
-        $WindowLabel.HorizontalAlignment = [Windows.HorizontalAlignment]::Center
+        Set-HeaderGeometry -Expanded $false
         $window.Width = $targetWidth
         $window.Height = $targetHeight
         if ($null -ne $script:CompactAnchorLeft) {
@@ -837,7 +892,6 @@ function Set-ExpandedState {
         }
     }
 
-    Update-RmfThemeLayout
     Save-Settings
     $transitionTimer.Stop()
     if (
@@ -859,8 +913,6 @@ function Set-ExpandedState {
 
 function Collapse-DetailsIfInactive {
     param([switch]$Force)
-    if ($script:RmfThemeDialogOpen) { return }
-
     if ($script:IsClosing -or -not $script:IsExpanded) { return }
 
     # A WPF ContextMenu owns a separate popup window and can briefly deactivate
@@ -909,7 +961,7 @@ function Set-HoverState {
     )
     $SurfaceShadow.BeginAnimation(
         [Windows.Media.Effects.DropShadowEffect]::OpacityProperty,
-        (New-DoubleAnimation -To $(if ($Hovering) { 0.11 } else { 0.07 }) -Milliseconds 180 -EaseOut)
+        (New-DoubleAnimation -To $(if ($Hovering) { $script:ShadowHoverOpacity } else { $script:ShadowBaseOpacity }) -Milliseconds 180 -EaseOut)
     )
     $Surface.BorderBrush = New-Object Windows.Media.SolidColorBrush(
         [Windows.Media.ColorConverter]::ConvertFromString($(if ($Hovering) {
@@ -937,10 +989,71 @@ function Get-BlendedColor {
     )
 }
 
+function Set-RmfBrushColor {
+    param(
+        [string]$Key,
+        [Windows.Media.Color]$Color
+    )
+
+    $brush = $window.Resources[$Key]
+    if ($brush -is [Windows.Media.SolidColorBrush] -and -not $brush.IsFrozen) {
+        $brush.Color = $Color
+    } else {
+        $replacement = New-Object Windows.Media.SolidColorBrush($Color)
+        $window.Resources[$Key] = $replacement.PSObject.BaseObject
+    }
+}
+
+function Get-RmfAppearanceTokens {
+    param([ValidateSet('Light', 'Dark')][string]$Mode)
+
+    if ($Mode -eq 'Dark') {
+        return @{
+            TextPrimary = '#ECEFEA'
+            TextSecondary = '#B3BEB6'
+            TextMuted = '#8C9A90'
+            Surface = '#171D1A'
+            SurfaceSubtle = '#1E2722'
+            Border = '#2C3730'
+            Divider = '#2C3730'
+            Track = '#2C3730'
+            Champagne = '#C8B478'
+            ChartLine = '#DCE4DD'
+            SealButton = '#355443'
+            SealButtonHover = '#3E6A52'
+            ButtonText = '#FCFCFA'
+            BadgeText = '#A8D5B8'
+            BadgeBorder = '#3B5A48'
+            BadgeBg = '#1D2822'
+            SurfaceHover = '#232C26'
+        }
+    }
+    return @{
+        TextPrimary = '#1C211E'
+        TextSecondary = '#4E564E'
+        TextMuted = '#5A635B'
+        Surface = '#FCFCFA'
+        SurfaceSubtle = '#F5F5F0'
+        Border = '#E1E0D7'
+        Divider = '#E4E3DB'
+        Track = '#E7E8E2'
+        Champagne = '#B5945B'
+        ChartLine = '#1C211E'
+        SealButton = '#355443'
+        SealButtonHover = '#294235'
+        ButtonText = '#FFFFFF'
+        BadgeText = '#355443'
+        BadgeBorder = '#B7C8BD'
+        BadgeBg = '#FCFCFA'
+        SurfaceHover = '#EEF1EC'
+    }
+}
+
 function Get-UsageStatusPalette {
     param(
         [double]$Percent,
-        [bool]$Available
+        [bool]$Available,
+        [bool]$IsBalanceSurface = $false
     )
 
     if ($script:HighContrast) {
@@ -953,166 +1066,112 @@ function Get-UsageStatusPalette {
         }
     }
 
-    if ($script:RmfActiveTheme -and $script:ActiveThemeId -ne 'classic') {
-        return Get-RmfThemeStatusPalette -Percent $Percent -Available $Available
-    }
+    $isDark = [string]$script:AppearanceMode -eq 'Dark'
+    $tokens = Get-RmfAppearanceTokens -Mode $(if ($isDark) { 'Dark' } else { 'Light' })
+    $surfaceColor = [Windows.Media.ColorConverter]::ConvertFromString([string]$tokens['Surface'])
+    $borderColor = [Windows.Media.ColorConverter]::ConvertFromString([string]$tokens['Border'])
 
-    if (-not $Available) {
-        return [pscustomobject]@{
-            Accent = [Windows.Media.ColorConverter]::ConvertFromString('#89908C')
-            Strong = [Windows.Media.ColorConverter]::ConvertFromString('#5B625E')
-            Soft = [Windows.Media.ColorConverter]::ConvertFromString('#F1F2EF')
-            Border = [Windows.Media.ColorConverter]::ConvertFromString('#E0E3DE')
-            HoverBorder = '#CED2CE'
-        }
+    $accentHex = ''
+    $strongHex = ''
+    if (-not $Available -and -not $IsBalanceSurface) {
+        $accentHex = if ($isDark) { '#7F8D84' } else { '#6E7770' }
+        $strongHex = if ($isDark) { '#B3BEB6' } else { '#535C55' }
     }
-
-    $remaining = [Math]::Max(0.0, [Math]::Min(100.0, $Percent))
-    if ($remaining -le 50) {
-        $amount = $remaining / 50
-        $from = @{
-            Accent = '#A4736F'
-            Strong = '#704E4C'
-            Soft = '#F4ECEB'
-            Border = '#E5D6D4'
-            HoverBorder = '#D4B8B5'
-        }
-        $to = @{
-            Accent = '#9A8968'
-            Strong = '#655B47'
-            Soft = '#F3F0E9'
-            Border = '#E3DDCF'
-            HoverBorder = '#D1C6AE'
-        }
+    elseif ($IsBalanceSurface) {
+        $accentHex = if ($isDark) { '#8FC3A2' } else { '#3E6A52' }
+        $strongHex = if ($isDark) { '#8FC3A2' } else { '#355443' }
     }
     else {
-        $amount = ($remaining - 50) / 50
-        $from = @{
-            Accent = '#9A8968'
-            Strong = '#655B47'
-            Soft = '#F3F0E9'
-            Border = '#E3DDCF'
-            HoverBorder = '#D1C6AE'
+        $remaining = [Math]::Max(0.0, [Math]::Min(100.0, $Percent))
+        if ($remaining -ge 40) {
+            $accentHex = if ($isDark) { '#8FC3A2' } else { '#3E6A52' }
+            $strongHex = if ($isDark) { '#8FC3A2' } else { '#355443' }
         }
-        $to = @{
-            Accent = '#718478'
-            Strong = '#46564C'
-            Soft = '#EEF1ED'
-            Border = '#DCE3DD'
-            HoverBorder = '#C4D0C6'
+        elseif ($remaining -ge 21) {
+            $accentHex = if ($isDark) { '#C8B478' } else { '#8F6B2A' }
+            $strongHex = if ($isDark) { '#C8B478' } else { '#7A5B2A' }
+        }
+        else {
+            $accentHex = if ($isDark) { '#E58B7B' } else { '#B84B3B' }
+            $strongHex = if ($isDark) { '#E58B7B' } else { '#A63A2B' }
         }
     }
 
     return [pscustomobject]@{
-        Accent = Get-BlendedColor -From $from.Accent -To $to.Accent -Amount $amount
-        Strong = Get-BlendedColor -From $from.Strong -To $to.Strong -Amount $amount
-        Soft = Get-BlendedColor -From $from.Soft -To $to.Soft -Amount $amount
-        Border = Get-BlendedColor -From $from.Border -To $to.Border -Amount $amount
-        HoverBorder = (Get-BlendedColor -From $from.HoverBorder -To $to.HoverBorder -Amount $amount).ToString()
+        Accent = [Windows.Media.ColorConverter]::ConvertFromString($accentHex)
+        Strong = [Windows.Media.ColorConverter]::ConvertFromString($strongHex)
+        Soft = $surfaceColor
+        Border = $borderColor
+        HoverBorder = if ($isDark) { '#4B6354' } else { '#B4C8BB' }
     }
 }
 
 function Set-UsageStatusPalette {
     param(
         [double]$Percent,
-        [bool]$Available
+        [bool]$Available,
+        [bool]$IsBalanceSurface = $false
     )
 
-    $palette = Get-UsageStatusPalette -Percent $Percent -Available $Available
-    ([Windows.Media.SolidColorBrush]$window.Resources['Sage']).Color = $palette.Accent
-    ([Windows.Media.SolidColorBrush]$window.Resources['StatusStrong']).Color = $palette.Strong
-    ([Windows.Media.SolidColorBrush]$window.Resources['SageSoft']).Color = $palette.Soft
-    ([Windows.Media.SolidColorBrush]$window.Resources['StatusBorder']).Color = $palette.Border
-    $script:CurrentHoverBorderColor = $palette.HoverBorder
+    $script:SealPercent = $Percent
+    $script:SealAvailable = $Available
+    $script:SealIsBalanceSurface = $IsBalanceSurface
+
+    $palette = Get-UsageStatusPalette `
+        -Percent $Percent `
+        -Available $Available `
+        -IsBalanceSurface $IsBalanceSurface
+    Set-RmfBrushColor -Key 'Sage' -Color $palette.Accent
+    Set-RmfBrushColor -Key 'StatusStrong' -Color $palette.Strong
+    Set-RmfBrushColor -Key 'SageSoft' -Color $palette.Soft
+    Set-RmfBrushColor -Key 'StatusBorder' -Color $palette.Border
+    $script:CurrentHoverBorderColor = $palette.HoverBorder.ToString()
+    if ($palette.Border -is [Windows.Media.Color]) {
+        $script:CurrentSurfaceBorderColor = $palette.Border.ToString()
+    }
+
     $energyBrush = New-Object Windows.Media.LinearGradientBrush
     $energyBrush.StartPoint = New-Object Windows.Point(0, 0)
     $energyBrush.EndPoint = New-Object Windows.Point(0, 1)
-    if ($script:HighContrast) {
-        $energyBrush.GradientStops.Add(
-            (New-Object Windows.Media.GradientStop([Windows.SystemColors]::HighlightColor, 0.0))
-        )
-        $energyBrush.GradientStops.Add(
-            (New-Object Windows.Media.GradientStop([Windows.SystemColors]::HighlightColor, 1.0))
-        )
-        $UltraDepletedMask.Background = [Windows.SystemColors]::GrayTextBrush
-    }
-    elseif ($Available) {
-        $energyStops = @(
-            [pscustomobject]@{ Color = '#25D982'; Offset = 0.0 },
-            [pscustomobject]@{ Color = '#76D955'; Offset = 0.42 },
-            [pscustomobject]@{ Color = '#FFD447'; Offset = 0.60 },
-            [pscustomobject]@{ Color = '#FF8A3D'; Offset = 0.80 },
-            [pscustomobject]@{ Color = '#F34F60'; Offset = 1.0 }
-        )
-        if ($script:ActiveThemeId -ne 'classic') {
-            $energyStops = @(foreach ($entry in @($script:RmfActiveTheme.quotaColors | Sort-Object percent -Descending)) {
-                [pscustomobject]@{ Color = $entry.color; Offset = 1.0 - ([double]$entry.percent / 100.0) }
-            })
-        }
-        foreach ($stop in $energyStops) {
-            $energyBrush.GradientStops.Add(
-                (New-Object Windows.Media.GradientStop(
-                    [Windows.Media.ColorConverter]::ConvertFromString($stop.Color),
-                    $stop.Offset
-                ))
-            )
-        }
-        $UltraDepletedMask.Background = New-Object Windows.Media.SolidColorBrush(
-            [Windows.Media.ColorConverter]::ConvertFromString('#626965')
-        )
-    }
-    else {
-        $energyBrush.GradientStops.Add(
-            (New-Object Windows.Media.GradientStop(
-                [Windows.Media.ColorConverter]::ConvertFromString('#9AA19C'),
-                0.0
-            ))
-        )
-        $energyBrush.GradientStops.Add(
-            (New-Object Windows.Media.GradientStop(
-                [Windows.Media.ColorConverter]::ConvertFromString('#747B77'),
-                1.0
-            ))
-        )
-        $UltraDepletedMask.Background = New-Object Windows.Media.SolidColorBrush(
-            [Windows.Media.ColorConverter]::ConvertFromString('#747B77')
-        )
-    }
+    $energyBrush.GradientStops.Add((New-Object Windows.Media.GradientStop($palette.Accent, 0.0)))
+    $energyBrush.GradientStops.Add((New-Object Windows.Media.GradientStop($palette.Accent, 1.0)))
     $UltraProgressFill.Background = $energyBrush
+    $UltraDepletedMask.Background = New-Object Windows.Media.SolidColorBrush(
+        [Windows.Media.ColorConverter]::ConvertFromString('#5B635D')
+    )
     $UltraProgressOutline.BorderBrush = if ($script:HighContrast) {
         [Windows.SystemColors]::ActiveBorderBrush
-    }
-    elseif ($Available) {
+    } else {
         New-Object Windows.Media.SolidColorBrush(
-            [Windows.Media.ColorConverter]::ConvertFromString('#E52B3831')
-        )
-    }
-    else {
-        New-Object Windows.Media.SolidColorBrush(
-            [Windows.Media.ColorConverter]::ConvertFromString('#C84E5651')
+            [Windows.Media.ColorConverter]::ConvertFromString('#CC1C211E')
         )
     }
     $UltraLevelMarker.Background = if ($script:HighContrast) {
         [Windows.SystemColors]::WindowTextBrush
-    }
-    else {
+    } else {
         New-Object Windows.Media.SolidColorBrush(
-            [Windows.Media.ColorConverter]::ConvertFromString('#F2FFFFFF')
+            [Windows.Media.ColorConverter]::ConvertFromString('#E8D3A8')
         )
     }
     $UltraLevelMarker.Visibility = if ($Available) { 'Visible' } else { 'Collapsed' }
 
-    if ($script:IsPointerOverSurface) {
-        $Surface.BorderBrush = New-Object Windows.Media.SolidColorBrush(
-            [Windows.Media.ColorConverter]::ConvertFromString($script:CurrentHoverBorderColor)
-        )
+    if (-not $script:HighContrast -and $Surface.BorderThickness.Left -gt 0 -and
+        -not ($script:EdgeDockSide -and -not $script:IsEdgeRevealed -and -not $script:IsExpanded)) {
+        $Surface.BorderBrush = if ($script:IsPointerOverSurface) {
+            New-Object Windows.Media.SolidColorBrush(
+                [Windows.Media.ColorConverter]::ConvertFromString($palette.HoverBorder.ToString())
+            )
+        } else {
+            $window.Resources['Border']
+        }
     }
 }
 
 function Set-Progress {
     param(
         [double]$Percent,
-        [bool]$Available = $true
+        [bool]$Available = $true,
+        [bool]$IsBalanceSurface = $false
     )
 
     $remaining = if ($Available) {
@@ -1145,10 +1204,67 @@ function Set-Progress {
     } else {
         '暂无可用百分比'
     }
-    $script:RmfThemePercent = $remaining
-    $script:RmfThemeProgressAvailable = $Available
-    Set-UsageStatusPalette -Percent $remaining -Available $Available
-    Update-RmfThemeStatus
+    Set-UsageStatusPalette `
+        -Percent $remaining `
+        -Available $Available `
+        -IsBalanceSurface $IsBalanceSurface
+}
+
+function Sync-AppearanceMenus {
+    $isLight = [string]$script:AppearanceMode -eq 'Light'
+    foreach ($item in @($script:AppearanceLightMenuItems)) {
+        if ($null -eq $item) { continue }
+        if ($item -is [Windows.Controls.MenuItem]) { $item.IsChecked = $isLight } else { $item.Checked = $isLight }
+    }
+    foreach ($item in @($script:AppearanceDarkMenuItems)) {
+        if ($null -eq $item) { continue }
+        $checked = -not $isLight
+        if ($item -is [Windows.Controls.MenuItem]) { $item.IsChecked = $checked } else { $item.Checked = $checked }
+    }
+}
+
+function Set-AppearanceMode {
+    param(
+        [ValidateSet('Light', 'Dark')][string]$Mode,
+        [switch]$SkipSave
+    )
+
+    $script:AppearanceMode = $Mode
+    $tokens = Get-RmfAppearanceTokens -Mode $Mode
+    $script:ShadowBaseOpacity = if ($Mode -eq 'Dark') { 0.32 } else { 0.14 }
+    $script:ShadowHoverOpacity = if ($Mode -eq 'Dark') { 0.45 } else { 0.2 }
+
+    if ($script:HighContrast) {
+        Apply-SystemAccessibilityTheme
+    } else {
+        foreach ($key in $tokens.Keys) {
+            $color = [Windows.Media.ColorConverter]::ConvertFromString([string]$tokens[$key])
+            Set-RmfBrushColor -Key ([string]$key) -Color $color
+        }
+        if (-not $SurfaceShadow.IsFrozen) {
+            $SurfaceShadow.Color = [Windows.Media.ColorConverter]::ConvertFromString(
+                $(if ($Mode -eq 'Dark') { '#000000' } else { '#28352D' })
+            )
+        }
+        if (-not ($script:EdgeDockSide -and -not $script:IsEdgeRevealed -and -not $script:IsExpanded)) {
+            $Surface.Background = $window.Resources['Surface']
+        }
+    }
+    $SurfaceShadow.BeginAnimation([Windows.Media.Effects.DropShadowEffect]::OpacityProperty, $null)
+    $SurfaceShadow.Opacity = $script:ShadowBaseOpacity
+
+    Set-UsageStatusPalette `
+        -Percent $script:SealPercent `
+        -Available $script:SealAvailable `
+        -IsBalanceSurface $script:SealIsBalanceSurface
+    Set-HeaderGeometry -Expanded ([bool]$script:IsExpanded)
+    Sync-AppearanceMenus
+    if ($script:LastSnapshot) {
+        Update-UsageView -Snapshot $script:LastSnapshot -DisplayOnly
+    } elseif ($script:LastUsageInsights) {
+        Update-UsageInsightView -Insights $script:LastUsageInsights
+    }
+    if (-not $SkipSave) { Save-Settings }
 }
 
 function Format-CompactBalance {
@@ -1401,14 +1517,14 @@ function Set-TrendChart {
 
     $width = if ($Canvas.ActualWidth -gt 10) {
         [double]$Canvas.ActualWidth
-    } else {
+    } elseif (-not [double]::IsNaN($Canvas.Width) -and $Canvas.Width -gt 10) {
         [double]$Canvas.Width
-    }
+    } else { 158.0 }
     $height = if ($Canvas.ActualHeight -gt 10) {
         [double]$Canvas.ActualHeight
-    } else {
+    } elseif (-not [double]::IsNaN($Canvas.Height) -and $Canvas.Height -gt 10) {
         [double]$Canvas.Height
-    }
+    } else { 44.0 }
     $plotHeight = [Math]::Max(1.0, $height - 5.0)
     $useExplicitAxis = $AxisStartUtc -and $AxisEndUtc
     if ($useExplicitAxis) {
@@ -1474,10 +1590,9 @@ function Set-TrendChart {
         foreach ($point in $renderPoints) {
             $segmentLine.Points.Add($point)
         }
-        if (-not $script:HighContrast -and $script:ActiveThemeId -ne 'classic' -and $allDisplaySamples[0].MetricType -eq 'Percent') {
-            $segmentLine.Stroke = Get-RmfThemeTrendBrush -Samples @($displaySegments[$segmentIndex].Samples)
-        }
         if ($renderPoints.Count -ge 2) {
+            $segmentArea.Visibility = 'Visible'
+
             $segmentArea.Points.Add((New-Object Windows.Point(
                 $renderPoints[0].X,
                 $height
@@ -1537,7 +1652,6 @@ function Format-RapidDropDisplaySummary {
 
 function Update-UsageInsightView {
     param($Insights)
-    $script:RmfThemeMonitorRapid = $false
 
     if (-not $Insights -or -not $Insights.CurrentSample) {
         $Trend5HText.Text = '暂无数据'
@@ -1562,7 +1676,6 @@ function Update-UsageInsightView {
         } else {
             '1 小时内下降 · 正在积累样本'
         }
-        Update-RmfThemeStatus
         return
     }
 
@@ -1658,7 +1771,6 @@ function Update-UsageInsightView {
         $RapidDropText.FontWeight = 'Normal'
     }
     elseif ($rapidDrop.IsRapid) {
-        $script:RmfThemeMonitorRapid = $true
         $RapidDropStatusDot.Fill = New-Object Windows.Media.SolidColorBrush(
             [Windows.Media.ColorConverter]::ConvertFromString('#B75B52')
         )
@@ -1683,7 +1795,6 @@ function Update-UsageInsightView {
         $RapidDropText.Foreground = $window.FindResource('TextSecondary')
         $RapidDropText.FontWeight = 'Normal'
     }
-    Update-RmfThemeStatus
 }
 
 function Get-UsageSnapshotChannel {
@@ -3115,6 +3226,24 @@ function Set-CodexQuotaBand {
         $used,
         [Windows.GridUnitType]::Star
     )
+    $fillElement = $null
+    if ($Band -eq $FiveHourQuotaBand) {
+        $fillElement = $ThemeFiveHourFill
+    }
+    elseif ($Band -eq $KimiWeeklyQuotaBand) {
+        $fillElement = $ThemeKimiWeeklyFill
+    }
+    elseif ($Band -eq $MonthlyQuotaBand) {
+        $fillElement = $ThemeMonthlyFill
+    }
+    if ($fillElement) {
+        $bandColor = if ($script:HighContrast) {
+            [Windows.SystemColors]::HighlightColor
+        } else {
+            (Get-UsageStatusPalette -Percent $remaining -Available $Available).Accent
+        }
+        $fillElement.Background = New-Object Windows.Media.SolidColorBrush($bandColor)
+    }
 }
 
 
@@ -3338,7 +3467,6 @@ function Invoke-PendingUsageHistoryUpdate {
         }
     }
     catch {
-        $script:RmfThemeMonitorRapid = $false
         $script:LastUsageInsights = $null
         $script:LastUsageHistoryError = $_.Exception.Message
         $script:UsageHistoryUpdateLastError = $_.Exception.Message
@@ -3369,7 +3497,6 @@ function Invoke-PendingUsageHistoryUpdate {
             [Windows.Media.ColorConverter]::ConvertFromString('#9A765E')
         )
         $RapidDropText.Text = '快速下降监控 · 历史记录暂不可用'
-        Update-RmfThemeStatus
     }
     if (
         $script:PendingUsageHistoryUpdates.Count -eq 0 -and
@@ -3404,7 +3531,6 @@ function Clear-UsageView {
     # install with no data source chosen stays completely silent.
     param([string]$Message = '')
 
-    $script:RmfThemeMonitorRapid = $false
     $script:LastSnapshot = $null
     $script:LastUsageInsights = $null
     $script:LastRapidDropInsight = $null
@@ -3442,6 +3568,8 @@ function Clear-UsageView {
         $MetricFourTitle,
         $CacheHit,
         $CacheTokenText,
+        $TokenBreakdownHint,
+        $SecondaryMetricHint,
         $FiveHourResetText,
         $FiveHourUsedValue,
         $FiveHourRemainingValue,
@@ -3455,7 +3583,6 @@ function Clear-UsageView {
         if ($element) { $element.Text = '' }
     }
 
-    $script:RmfThemeDisplaySnapshot = $null
     $FooterStatusText.Visibility = 'Collapsed'
     $PlanBadgeContainer.Visibility = 'Collapsed'
     $BudgetRow.Height = New-Object Windows.GridLength(7)
@@ -3471,6 +3598,10 @@ function Clear-UsageView {
     $MonthlyQuotaBand.Visibility = 'Collapsed'
     $ProviderMetricPanel.Visibility = 'Collapsed'
     $TokenSummaryCard.Visibility = 'Collapsed'
+    $TrendSectionPanel.Visibility = 'Collapsed'
+    $ThemeAccountRow.Height = New-Object Windows.GridLength(0)
+    $DetailsPanel.RowDefinitions[1].Height = New-Object Windows.GridLength(0)
+    $TokenSummaryRow.Height = New-Object Windows.GridLength(0)
     $QuotaMetricRow.Height = New-Object Windows.GridLength(0)
     # Clear-TrendChartVisuals works on a canvas passed in by its caller, so the
     # empty state clears the two trend series through their own elements.
@@ -3495,7 +3626,7 @@ function Clear-UsageView {
         $window.Top = $placement.Top
         $window.Height = $script:EmptyExpandedHeight
     }
-    Update-RmfThemeLayout
+    Set-HeaderGeometry -Expanded ([bool]$script:IsExpanded)
 }
 
 function Update-UsageView {
@@ -3524,6 +3655,10 @@ function Update-UsageView {
         return
     }
     $TokenSummaryCard.Visibility = 'Visible'
+    $TrendSectionPanel.Visibility = 'Visible'
+    $ThemeAccountRow.Height = New-Object Windows.GridLength(40)
+    $DetailsPanel.RowDefinitions[1].Height = New-Object Windows.GridLength(4)
+    $TokenSummaryRow.Height = New-Object Windows.GridLength(56)
     $FooterStatusText.Visibility = 'Visible'
     $RapidDropStatusDot.Visibility = 'Visible'
     $isQuotaLayout = [string]$Snapshot.ProviderId -in @('Codex', 'Kimi')
@@ -3554,7 +3689,6 @@ function Update-UsageView {
         }
     }
     Assert-UsageSnapshotContract -Snapshot $Snapshot
-    $script:RmfThemeDisplaySnapshot = $Snapshot
     $observedAt = [DateTimeOffset]::Now
     if (-not $DisplayOnly) {
         $script:LastSnapshot = $Snapshot
@@ -3658,11 +3792,7 @@ function Update-UsageView {
     $displayWindowLabel = [string]$Snapshot.WindowLabel
     $WindowLabel.Text = $displayWindowLabel
     $ExpandedWindowLabel.Text = $displayWindowLabel
-    # 紧凑态标签可用宽度约 66 DIP：超过 6 个字符（如“5 小时余量未知”）
-    # 会溢出并被窗口两缘裁切，缩到 8pt 保证完整显示。
-    $WindowLabel.FontSize = if (
-        -not $script:IsExpanded -and $displayWindowLabel.Length -gt 6
-    ) { 8 } else { 9 }
+    $WindowLabel.FontSize = 10.0
     # The reset row follows whatever the header displays, so a depleted weekly
     # window reports when quota actually returns rather than when the
     # five-hour window rolls over.
@@ -3714,14 +3844,7 @@ function Update-UsageView {
     $WindowLabel.Visibility = if ($script:IsExpanded) {
         'Collapsed'
     } else { 'Visible' }
-    if ($script:IsExpanded) {
-        $CompactHit.Padding = New-Object Windows.Thickness(9, 7, 9, 2)
-        $CompactProgressRow.Height = New-Object Windows.GridLength(23)
-    }
-    else {
-        $CompactHit.Padding = New-Object Windows.Thickness(7, 5, 7, 5)
-        $CompactProgressRow.Height = New-Object Windows.GridLength(12)
-    }
+    Set-HeaderGeometry -Expanded ([bool]$script:IsExpanded)
 
     if ($Snapshot.ProviderId -eq 'DeepSeek') {
         $QuotaMetricRow.Height = New-Object Windows.GridLength(132)
@@ -3802,15 +3925,20 @@ function Update-UsageView {
         $CacheTokenText.Text = ''
         # The exact balance used to live in the first card; keep it visible here
         # rather than losing it, since the header only shows one decimal.
-        $BreakdownTitle.Text = if ($Snapshot.Available) {
-            '余额 {0}' -f $Snapshot.ResetDate
-        } else { '余额构成' }
+        $BreakdownTitle.Text = '当前余额'
+        $TokenBreakdown.Text = Format-CurrencyAmount `
+            -Amount $Snapshot.TotalBalance `
+            -Currency $Snapshot.Currency
+        $TokenBreakdownHint.Text = '赠金 {0}' -f `
+            (Format-CurrencyAmount -Amount $Snapshot.GrantedBalance -Currency $Snapshot.Currency)
         $SecondaryMetricTitle.Text = '预算基准'
         $ResetCount.Text = $Snapshot.ResetCount
-        $TokenBreakdown.Text = '赠金 {0}  ·  充值 {1}' -f `
-            (Format-CurrencyAmount -Amount $Snapshot.GrantedBalance -Currency $Snapshot.Currency), `
+        $SecondaryMetricHint.Text = '充值 {0}' -f `
             (Format-CurrencyAmount -Amount $Snapshot.ToppedUpBalance -Currency $Snapshot.Currency)
-        Set-Progress -Percent $Snapshot.RemainingPercent -Available $Snapshot.HasProgress
+        Set-Progress `
+            -Percent $Snapshot.RemainingPercent `
+            -Available $Snapshot.HasProgress `
+            -IsBalanceSurface ([bool]$Snapshot.Available)
     }
     else {
         $ProviderMetricPanel.Visibility = 'Collapsed'
@@ -3961,12 +4089,12 @@ function Update-UsageView {
         } else { '未知' }
         $CompactSuffix.Text = if ($codexQuotaBinding.Available) { '%' } else { '' }
         $BreakdownTitle.Text = '今日 Token'
-        $TokenBreakdown.Text = '{0} · 输出 {1}' -f `
-            (Format-CompactNumber $Snapshot.TodayTokens), `
+        $TokenBreakdown.Text = Format-CompactNumber $Snapshot.TodayTokens
+        $TokenBreakdownHint.Text = '输出 {0}' -f `
             (Format-CompactNumber $Snapshot.TodayOutputTokens)
         $SecondaryMetricTitle.Text = '今日缓存'
-        $ResetCount.Text = '{0} · 命中 {1:0.0}%' -f `
-            (Format-CompactNumber $Snapshot.TodayCachedTokens), `
+        $ResetCount.Text = Format-CompactNumber $Snapshot.TodayCachedTokens
+        $SecondaryMetricHint.Text = '命中 {0:0.0}%' -f `
             [double]$Snapshot.TodayCacheHitPercent
         Set-Progress `
             -Percent $codexQuotaBinding.RemainingPercent `
@@ -4031,5 +4159,4 @@ function Update-UsageView {
             -ObservationContext $ObservationContext
     }
     Reset-RefreshCountdown
-    Update-RmfThemeStatus
 }

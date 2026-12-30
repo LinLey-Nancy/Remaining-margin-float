@@ -611,14 +611,11 @@ $names = @(
     'VersionSeparatorText', 'AutoRefreshText', 'RefreshButton'
 )
 $names += @(
-    'ThemeToolbarRow', 'ThemeHeaderRow', 'ThemeAccountRow', 'ThemeToolbar',
-    'ThemeProviderButton', 'ThemeAccountText', 'ThemeAccountHint', 'ThemePlanText',
-    'ThemeCompactProvider', 'ThemeCompactPeriod', 'ThemeRing', 'ThemeRingTrack',
-    'ThemeRingArc', 'ThemeRingNumber', 'ThemeRail', 'ThemeRailFill',
-    'ThemeHeroLabel', 'ThemeHeroReset', 'ThemeKimiWeeklyTrack',
-    'ThemeKimiWeeklyFill', 'ThemeMonthlyTrack', 'ThemeMonthlyFill',
-    'ThemeFiveHourFill', 'ThemeNotice', 'ThemeQuotaCard', 'ThemeTokenGrid',
-    'ThemeTokenTotal', 'ThemeTokenOutput', 'ThemeTokenCached', 'ThemeTokenHit'
+    'ThemeHeaderRow', 'ThemeAccountRow', 'CompactDividerRow', 'DetailsRow',
+    'TokenSummaryRow', 'TokenBreakdownHint', 'SecondaryMetricHint',
+    'TrendSectionPanel', 'ThemeKimiWeeklyTrack', 'ThemeKimiWeeklyFill',
+    'ThemeMonthlyTrack', 'ThemeMonthlyFill', 'ThemeFiveHourFill',
+    'ThemeNotice', 'ThemeQuotaCard'
 )
 foreach ($name in $names) {
     Set-Variable -Name $name -Value $window.FindName($name) -Scope Script
@@ -636,21 +633,27 @@ function Apply-SystemAccessibilityTheme {
         SurfaceSubtle = [Windows.SystemColors]::WindowColor
         Border = [Windows.SystemColors]::ActiveBorderColor
         Divider = [Windows.SystemColors]::ActiveBorderColor
+        Track = [Windows.SystemColors]::GrayTextColor
         Sage = [Windows.SystemColors]::HighlightColor
         SageSoft = [Windows.SystemColors]::WindowColor
         StatusStrong = [Windows.SystemColors]::WindowTextColor
         StatusBorder = [Windows.SystemColors]::ActiveBorderColor
         Champagne = [Windows.SystemColors]::HighlightColor
+        ChartLine = [Windows.SystemColors]::WindowTextColor
+        SealButton = [Windows.SystemColors]::HighlightColor
+        SealButtonHover = [Windows.SystemColors]::HighlightColor
+        ButtonText = [Windows.SystemColors]::HighlightTextColor
+        BadgeText = [Windows.SystemColors]::WindowTextColor
+        BadgeBorder = [Windows.SystemColors]::ActiveBorderColor
+        BadgeBg = [Windows.SystemColors]::WindowColor
+        SurfaceHover = [Windows.SystemColors]::ControlColor
     }
     foreach ($resourceName in $colorMap.Keys) {
-        $brush = $window.Resources[$resourceName]
-        if ($brush -is [Windows.Media.SolidColorBrush]) {
-            if ($brush.IsFrozen) {
-                $brush = $brush.Clone()
-                $brush.Color = $colorMap[$resourceName]
-                $window.Resources[$resourceName] = $brush.PSObject.BaseObject
-            } else {
-                $brush.Color = $colorMap[$resourceName]
+        if ($null -ne $window.Resources[$resourceName]) {
+            $brush = $window.Resources[$resourceName]
+            if ($brush -is [Windows.Media.SolidColorBrush]) {
+                $replacement = New-Object Windows.Media.SolidColorBrush($colorMap[$resourceName])
+                $window.Resources[$resourceName] = $replacement.PSObject.BaseObject
             }
         }
     }
@@ -659,7 +662,6 @@ function Apply-SystemAccessibilityTheme {
     $UltraProgressTrack.Background = [Windows.SystemColors]::WindowBrush
     $UltraProgressOutline.BorderBrush = [Windows.SystemColors]::ActiveBorderBrush
 }
-
 Apply-SystemAccessibilityTheme
 
 function New-DoubleAnimation {

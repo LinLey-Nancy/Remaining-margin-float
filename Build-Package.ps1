@@ -60,14 +60,6 @@ function Get-BundledApplicationScript {
     [void]$bundle.AppendLine()
     [void]$bundle.AppendLine("'@")
 
-    $themeDefinitions = @(foreach ($themeId in @('classic','native','instrument','paper')) {
-        $themePath = Join-Path $sourceRoot ('Themes\Builtin\' + $themeId + '.json')
-        Get-Content -LiteralPath $themePath -Raw -Encoding UTF8 | ConvertFrom-Json
-    })
-    [void]$bundle.AppendLine('$script:RmfBundledThemes = @''')
-    [void]$bundle.AppendLine(($themeDefinitions | ConvertTo-Json -Depth 8))
-    [void]$bundle.AppendLine("'@")
-
     foreach ($relativeComponentPath in $componentPaths) {
         $componentPath = [IO.Path]::GetFullPath(
             (Join-Path $sourceRoot $relativeComponentPath)

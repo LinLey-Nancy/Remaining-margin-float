@@ -493,7 +493,7 @@ public static class UsageHistoryLogScanner
 }
 '@
 
-$script:AppVersion = '1.15.4'
+$script:AppVersion = '1.16.0'
 $script:CompactWidth = 80.0
 $script:CompactHeight = 80.0
 $script:EdgeVisibleWidth = 14.0
@@ -672,8 +672,15 @@ $script:StartupMenuItems = @{}
 $script:IsPointerOverSurface = $false
 $script:EdgeHideTimer = $null
 $script:EdgeRevealTimer = $null
-$script:CurrentHoverBorderColor = '#C4D0C6'
-$script:CurrentSurfaceBorderColor = '#E1E3DE'
+$script:CurrentHoverBorderColor = '#B4C8BB'
+$script:CurrentSurfaceBorderColor = '#E1E0D7'
+$script:AppearanceMode = 'Light'
+$script:AppearanceLightMenuItems = @()
+$script:AppearanceDarkMenuItems = @()
+$script:AppearanceMenu = $null
+$script:TrayAppearanceItem = $null
+$script:ShadowBaseOpacity = 0.14
+$script:ShadowHoverOpacity = 0.2
 $script:IsRestoringSettings = $false
 $script:AppContext = [pscustomobject]@{
     Refresh = [pscustomobject]@{

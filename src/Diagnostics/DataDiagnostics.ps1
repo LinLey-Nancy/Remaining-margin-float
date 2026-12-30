@@ -4473,7 +4473,7 @@ function Get-MultiAccountSimulation {
             $script:BudgetAlertState['Codex|account-x|Weekly|Budget'] -eq $false
         ) 'a second account alerts on its own and an under-budget window stays quiet'
 
-        # --- B4 grouped menu includes independent themes -------------------------------
+        # --- B4 grouped menu omits the retired theme switcher ------------------------
         Set-ActiveProvider -Provider 'Kimi'
         Sync-ProviderMenuState
         $contextMenu = $script:ConfigProfileMenuItem.Parent
@@ -4484,6 +4484,11 @@ function Get-MultiAccountSimulation {
                 if ($item.PSObject.Properties['Header']) { [string]$item.Header }
             }
         )
+        $trayMenuTexts = @(
+            foreach ($item in $script:TrayMenu.Items) {
+                if ($item.PSObject.Properties['Text']) { [string]$item.Text }
+            }
+        )
         $groupedMenu = (
             @($menuHeaders | Where-Object { $_ -eq '提醒' }).Count -eq 1 -and
             @($menuHeaders | Where-Object { $_ -eq '显示' }).Count -eq 1 -and
@@ -4492,7 +4497,12 @@ function Get-MultiAccountSimulation {
             @($menuHeaders | Where-Object { $_ -eq '退出' }).Count -eq 1 -and
             @($menuHeaders | Where-Object { $_ -eq '数据源' }).Count -eq 1 -and
             @($menuHeaders | Where-Object { $_ -eq '立即刷新' }).Count -eq 1 -and
-            @($menuHeaders | Where-Object { $_ -eq '主题' }).Count -eq 1 -and
+            @($menuHeaders | Where-Object { $_ -eq '外观' }).Count -eq 1 -and
+            @($menuHeaders | Where-Object { $_ -eq '主题' }).Count -eq 0 -and
+            @($trayMenuTexts | Where-Object { $_ -eq '外观' }).Count -eq 1 -and
+            @($trayMenuTexts | Where-Object { $_ -eq '主题' }).Count -eq 0 -and
+            $script:AppearanceMenu.Items.Count -eq 2 -and
+            $script:TrayAppearanceItem.DropDownItems.Count -eq 2 -and
             $menuRows -eq 11
         )
         Record 'B4' $groupedMenu ('menu rows = ' + $menuRows)

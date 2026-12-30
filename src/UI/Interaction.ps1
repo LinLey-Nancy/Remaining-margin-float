@@ -122,7 +122,7 @@ function Complete-WindowDrag {
     }
 }
 
-if (-not $CheckTransitions -and -not $CheckThemes -and -not $releaseGuiCheck) {
+if (-not $CheckTransitions -and -not $releaseGuiCheck) {
     $window.Add_Loaded((New-RmfEventHandler -Kind Routed -Callback {
         Ensure-WindowVisible
         $window.Activate() | Out-Null
@@ -531,6 +531,31 @@ $resetPositionMenu.Add_Click((New-RmfEventHandler -Kind Routed -Callback {
     Save-Settings
 }))
 [void]$displayMenu.Items.Add($resetPositionMenu)
+$appearanceMenu = New-Object Windows.Controls.MenuItem
+$appearanceMenu.Header = '外观'
+$appearanceClickHandler = {
+    param($sender, $eventArgs)
+    Set-AppearanceMode -Mode ([string]$sender.Tag)
+}
+foreach ($appearanceOption in @(
+    [pscustomobject]@{ Mode = 'Light'; Header = '浅色' },
+    [pscustomobject]@{ Mode = 'Dark'; Header = '深色' }
+)) {
+    $appearanceItem = New-Object Windows.Controls.MenuItem
+    $appearanceItem.Header = $appearanceOption.Header
+    $appearanceItem.Tag = $appearanceOption.Mode
+    $appearanceItem.IsCheckable = $true
+    $appearanceItem.Add_Click((
+        New-RmfEventHandler -Kind Routed -Callback $appearanceClickHandler
+    ))
+    if ($appearanceOption.Mode -eq 'Light') {
+        $script:AppearanceLightMenuItems += $appearanceItem
+    } else {
+        $script:AppearanceDarkMenuItems += $appearanceItem
+    }
+    [void]$appearanceMenu.Items.Add($appearanceItem)
+}
+$script:AppearanceMenu = $appearanceMenu
 $separator = New-Object Windows.Controls.Separator
 $exitMenu = New-Object Windows.Controls.MenuItem
 $exitMenu.Header = '退出'
@@ -544,23 +569,17 @@ $exitMenu.Add_Click((New-RmfEventHandler -Kind Routed -Callback {
 [void]$contextMenu.Items.Add((New-Object Windows.Controls.Separator))
 [void]$contextMenu.Items.Add($alertMenu)
 [void]$contextMenu.Items.Add($displayMenu)
-$script:RmfThemeMenu = New-Object Windows.Controls.MenuItem
-$script:RmfThemeMenu.Header = '主题'
-Add-RmfThemeMenuItems -Menu $script:RmfThemeMenu
-[void]$contextMenu.Items.Add($script:RmfThemeMenu)
+[void]$contextMenu.Items.Add($appearanceMenu)
 [void]$contextMenu.Items.Add($dataMenu)
 [void]$contextMenu.Items.Add($moreMenu)
 [void]$contextMenu.Items.Add((New-Object Windows.Controls.Separator))
 [void]$contextMenu.Items.Add($exitMenu)
 $Surface.ContextMenu = $contextMenu
-Sync-RmfThemeMenus
-$ThemeProviderButton.Add_Click((New-RmfEventHandler -Kind Routed -Callback {
-    $Surface.ContextMenu.IsOpen = $true
-    $sourceMenu.IsSubmenuOpen = $true
-}))
+Sync-AppearanceMenus
 $contextMenu.Add_Opened((New-RmfEventHandler -Kind Routed -Callback {
     # The stored file may have changed since the menu was built.
     Sync-ProviderMenuState
+    Sync-AppearanceMenus
 }))
 $contextMenu.Add_Closed((New-RmfEventHandler -Kind Routed -Callback {
     Request-InactiveDetailsCollapse

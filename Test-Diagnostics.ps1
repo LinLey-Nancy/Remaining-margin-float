@@ -103,9 +103,6 @@ function Invoke-EmptyProfilePerformanceDiagnostic {
     }
 }
 
-& powershell.exe -NoProfile -File (Join-Path $PSScriptRoot 'Test-Themes.ps1') -ScriptPath $resolvedScriptPath
-if ($LASTEXITCODE -ne 0) { throw 'Theme diagnostics failed.' }
-
 $configProfiles = Invoke-JsonDiagnostic -Name 'CheckConfigProfiles'
 & powershell.exe -NoProfile -NonInteractive -STA -File (Join-Path $PSScriptRoot 'Test-ConfigProfileDialogs.ps1') -ScriptPath $resolvedScriptPath
 if ($LASTEXITCODE -ne 0) { throw 'Configuration dialog regression checks failed.' }
@@ -775,10 +772,10 @@ Assert-Diagnostic -Condition (
 Assert-Diagnostic -Condition (
     @($transitions.MetricValueFontFamilies).Count -eq 4 -and
     @($transitions.MetricValueFontFamilies | Where-Object {
-        $_ -ne 'Segoe UI Variable Display'
+        $_ -ne 'Bahnschrift'
     }).Count -eq 0 -and
     @($transitions.MetricValueFontSizes | Where-Object {
-        [double]$_ -ne 21
+        [double]$_ -ne 20
     }).Count -eq 0 -and
     @($transitions.MetricValueFontWeights | Where-Object {
         $_ -ne 'SemiBold'
@@ -787,6 +784,9 @@ Assert-Diagnostic -Condition (
 Assert-Diagnostic -Condition (
     [bool]$transitions.FooterTextAligned
 ) -Message 'Detail footer version and refresh text alignment'
+Assert-Diagnostic -Condition (
+    [bool]$transitions.AppearanceModesWork
+) -Message 'Light and Dark appearance modes apply cleanly and sync menus'
 $edgeEnergyInsets = @($transitions.EdgeEnergyInsets | ForEach-Object {
     [double]$_
 })

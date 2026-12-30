@@ -206,6 +206,31 @@ $trayDisplayItem = New-Object System.Windows.Forms.ToolStripMenuItem
 $trayDisplayItem.Text = '显示'
 [void]$trayDisplayItem.DropDownItems.Add($script:TrayTopmostItem)
 [void]$trayDisplayItem.DropDownItems.Add($script:TrayEdgeDockItem)
+$trayAppearanceItem = New-Object System.Windows.Forms.ToolStripMenuItem
+$trayAppearanceItem.Text = '外观'
+$trayAppearanceClickHandler = {
+    param($sender, $eventArgs)
+    Set-AppearanceMode -Mode ([string]$sender.Tag)
+}
+foreach ($trayModeOption in @(
+    [pscustomobject]@{ Mode = 'Light'; Header = '浅色' },
+    [pscustomobject]@{ Mode = 'Dark'; Header = '深色' }
+)) {
+    $trayModeItem = New-Object System.Windows.Forms.ToolStripMenuItem
+    $trayModeItem.Text = $trayModeOption.Header
+    $trayModeItem.Tag = $trayModeOption.Mode
+    $trayModeItem.CheckOnClick = $false
+    $trayModeItem.Add_Click((
+        New-RmfEventHandler -Kind Event -Callback $trayAppearanceClickHandler
+    ))
+    if ($trayModeOption.Mode -eq 'Light') {
+        $script:AppearanceLightMenuItems += $trayModeItem
+    } else {
+        $script:AppearanceDarkMenuItems += $trayModeItem
+    }
+    [void]$trayAppearanceItem.DropDownItems.Add($trayModeItem)
+}
+$script:TrayAppearanceItem = $trayAppearanceItem
 $trayMoreItem = New-Object System.Windows.Forms.ToolStripMenuItem
 $trayMoreItem.Text = '更多'
 [void]$trayMoreItem.DropDownItems.Add($script:TrayCodexOfficialAccessItem)
@@ -231,15 +256,12 @@ $trayExitItem.Add_Click((New-RmfEventHandler -Kind Event -Callback {
 )
 [void]$script:TrayMenu.Items.Add($trayAlertItem)
 [void]$script:TrayMenu.Items.Add($trayDisplayItem)
-$script:RmfTrayThemeMenu = New-Object System.Windows.Forms.ToolStripMenuItem
-$script:RmfTrayThemeMenu.Text = '主题'
-Add-RmfThemeMenuItems -Menu $script:RmfTrayThemeMenu -Tray
-[void]$script:TrayMenu.Items.Add($script:RmfTrayThemeMenu)
-Sync-RmfThemeMenus
+[void]$script:TrayMenu.Items.Add($trayAppearanceItem)
 [void]$script:TrayMenu.Items.Add($trayDataItem)
 [void]$script:TrayMenu.Items.Add($trayMoreItem)
 [void]$script:TrayMenu.Items.Add($traySeparator)
 [void]$script:TrayMenu.Items.Add($trayExitItem)
+Sync-AppearanceMenus
 
 $script:TrayNotifyIcon = New-Object System.Windows.Forms.NotifyIcon
 $script:TrayNotifyIcon.Icon = $script:TrayAppIcon
@@ -311,18 +333,42 @@ if ($releaseGuiCheck) {
                 $script:ActiveProvider = 'Codex'
                 $script:CodexOfficialAccessEnabled = $false
                 Invoke-Refresh
-                $savedThemeId = $script:ActiveThemeId
+                $trayHasThemeMenu = @($script:TrayMenu.Items | Where-Object {
+                    $_.PSObject.Properties['Text'] -and [string]$_.Text -eq '主题'
+                }).Count -gt 0
+                $windowHasThemeMenu = @($Surface.ContextMenu.Items | Where-Object {
+                    $null -ne $_ -and $_.PSObject.Properties['Header'] -and
+                    [string]$_.Header -eq '主题'
+                }).Count -gt 0
+                $script:RmfGuiCheckPassed = (
+                    $script:RmfGuiCheckPassed -and
+                    -not $trayHasThemeMenu -and
+                    -not $windowHasThemeMenu
+                )
+                $savedAppearanceMode = $script:AppearanceMode
                 try {
-                    $nativeItem = $script:RmfThemeMenu.Items[1]
-                    $nativeItem.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.MenuItem]::ClickEvent, $nativeItem)))
-                    $nativeSelected = $script:ActiveThemeId -eq 'native'
-                    $script:RmfTrayThemeMenu.DropDownItems[2].PerformClick()
-                    $instrumentSelected = $script:ActiveThemeId -eq 'instrument'
-                    $script:RmfTrayThemeMenu.DropDownItems[3].PerformClick()
-                    $paperSelected = $script:ActiveThemeId -eq 'paper'
-                    $script:RmfGuiCheckPassed = ($script:RmfGuiCheckPassed -and $nativeSelected -and
-                        $instrumentSelected -and $paperSelected)
-                } finally { Set-RmfTheme -Id $savedThemeId -SkipSave }
+                    $script:TrayAppearanceItem.DropDownItems[1].PerformClick()
+                    $darkApplied = (
+                        $script:AppearanceMode -eq 'Dark' -and
+                        ([Windows.Media.SolidColorBrush]$window.Resources['Surface']).Color.ToString() -eq '#FF171D1A'
+                    )
+                    $script:TrayAppearanceItem.DropDownItems[0].PerformClick()
+                    $lightApplied = (
+                        $script:AppearanceMode -eq 'Light' -and
+                        ([Windows.Media.SolidColorBrush]$window.Resources['Surface']).Color.ToString() -eq '#FFFCFCFA'
+                    )
+                    $appearanceShape = (
+                        $null -ne $script:AppearanceMenu -and
+                        $script:AppearanceMenu.Items.Count -eq 2 -and
+                        $script:TrayAppearanceItem.DropDownItems.Count -eq 2
+                    )
+                    $script:RmfGuiCheckPassed = (
+                        $script:RmfGuiCheckPassed -and
+                        $darkApplied -and $lightApplied -and $appearanceShape
+                    )
+                } finally {
+                    Set-AppearanceMode -Mode $savedAppearanceMode -SkipSave
+                }
                 $script:RmfRefreshDataProbePassed = (
                     $script:LastSnapshot -and
                     [string]$WindowLabel.Text -ne '读取失败'

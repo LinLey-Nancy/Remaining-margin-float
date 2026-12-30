@@ -604,7 +604,7 @@ function Get-AppSettingsSnapshot {
         Top = $saveTop
         Expanded = $false
         Topmost = $window.Topmost
-        ThemeId = $script:ActiveThemeId
+        AppearanceMode = $script:AppearanceMode
         Provider = $script:ActiveProvider
         ActiveKimiConfigId = Get-ActiveConfigProfileId -Provider 'Kimi'
         ActiveDeepSeekConfigId = Get-ActiveConfigProfileId -Provider 'DeepSeek'
@@ -660,6 +660,7 @@ function Restore-Settings {
     $window.Left = $workArea.Right - $script:CompactWidth - 24
     $window.Top = $workArea.Bottom - $script:CompactHeight - 28
     $script:IsExpanded = $false
+    $resolvedAppearanceMode = $null
 
     try {
         if (Test-Path -LiteralPath $Path) {
@@ -678,6 +679,12 @@ function Restore-Settings {
             if ($settings.PSObject.Properties['Topmost']) {
                 $window.Topmost = [bool]$settings.Topmost
             }
+            if ($settings.PSObject.Properties['AppearanceMode']) {
+                $storedAppearanceMode = [string]$settings.AppearanceMode
+                if ($storedAppearanceMode -in @('Light', 'Dark')) {
+                    $resolvedAppearanceMode = $storedAppearanceMode
+                }
+            }
             if ($settings.PSObject.Properties['EdgeDockEnabled']) {
                 $script:EdgeDockEnabled = [bool]$settings.EdgeDockEnabled
             }
@@ -687,15 +694,6 @@ function Restore-Settings {
                 [string]$settings.EdgeDockSide -in @('Left', 'Right')
             ) {
                 $script:EdgeDockSide = [string]$settings.EdgeDockSide
-            }
-            if (-not $isDiagnosticRun -and $settings.PSObject.Properties['ThemeId']) {
-                $requestedTheme = [string]$settings.ThemeId
-                if ($script:RmfThemes.Contains($requestedTheme)) {
-                    $script:ActiveThemeId = $requestedTheme
-                } else {
-                    $script:ActiveThemeId = 'classic'
-                    Write-RuntimeLog -Level Warning -Event 'Theme.Fallback' -Message '保存的主题不可用，已回退经典主题。'
-                }
             }
             if ($settings.PSObject.Properties['Provider']) {
                 $storedProvider = [string]$settings.Provider
@@ -766,9 +764,18 @@ function Restore-Settings {
         }
         Sync-ActiveAlertSettings
     }
-    if (-not [string]::IsNullOrWhiteSpace($Theme)) {
-        if (-not $script:RmfThemes.Contains($Theme)) { throw '启动参数指定的主题不存在。' }
-        $script:ActiveThemeId = $Theme
+
+    if ($null -eq $resolvedAppearanceMode) {
+        $resolvedAppearanceMode = 'Light'
+        if (-not $isDiagnosticRun) {
+            try {
+                $personalize = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name 'AppsUseLightTheme' -ErrorAction Stop
+                if ($null -ne $personalize.AppsUseLightTheme -and [int]$personalize.AppsUseLightTheme -eq 0) {
+                    $resolvedAppearanceMode = 'Dark'
+                }
+            } catch { }
+        }
     }
-    Set-RmfTheme -Id $script:ActiveThemeId -SkipSave
+    $script:AppearanceMode = $resolvedAppearanceMode
+    Set-AppearanceMode -Mode $resolvedAppearanceMode -SkipSave
 }

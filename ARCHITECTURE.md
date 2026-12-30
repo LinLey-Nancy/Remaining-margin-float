@@ -45,26 +45,39 @@ WPF Dispatcher，待当前回调结束后继续执行。
 | `Core` | 用量快照契约、Provider 价格目录、趋势历史、加密全量状态仓库、耗尽预测和窗口几何等核心逻辑 |
 | `Providers` | Codex、DeepSeek 与 Kimi Code 数据读取、解析和快照生成 |
 | `Infrastructure` | 本地配置、DPAPI、开机启动、版本更新、持久化和脱敏运行日志 |
-| `UI` | WPF 窗口、状态渲染、交互、托盘与 XAML |
-| `Themes` | 四套内置定义、自制主题校验与导入、WPF 主题适配、显示契约及 AI 制作套件 |
+| `UI` | WPF 窗口、状态渲染、交互、托盘与 XAML（含浅色 / 深色双模式外观） |
 | `Diagnostics` | 数据、窗口、视觉和发布所需的自诊断流程 |
 
-## 主题边界
+## 浅色 / 深色外观模式与高对比度
 
-`Themes/ThemeCatalog.ps1` 读取 `Builtin/*.json` 与用户数据目录 `themes/*.json`，只接受
-v1 声明式字段、受限颜色/字号/尺寸、严格递增的余量色阶。`ThemeHost.ps1` 适配已有
-WPF 命名元素，保持 Provider、额度窗口、历史采样与通知逻辑独立；经典主题保留原外观，
-三个新主题拥有工具栏、大数字统计和各自的横条/圆环/竖条布局。状态颜色按数值分段插值，
-不同配额窗口独立着色，高对比度由系统接管。
+外观只提供 Light（浅色）与 Dark（深色）两种模式，不提供多套主题、JSON 主题导入或 AI 主题套件；
+`src/Themes/`、`ThemeAuthoring.ps1`、`ThemeHost.ps1`、`ThemeCatalog.ps1`、`ThemeDiagnostics.ps1`、
+`Test-Themes.ps1` 与 `docs/THEMES.md` 均已移除。右键菜单与托盘菜单提供「外观」子菜单，内部严格只有
+「浅色」「深色」两项（WPF `MenuItem` 与 WinForms `ToolStripMenuItem` 的勾选状态由
+`Sync-AppearanceMenus` 统一同步，点击经 `Set-AppearanceMode` 切换），不再包含「主题」入口。
+`settings.json` 保存 `AppearanceMode`（`'Light'` / `'Dark'`）；首次未设置时非诊断运行读取系统
+`AppsUseLightTheme`（暗色为 Dark，其余为 Light），诊断运行固定默认 Light 以保证探针可重复。
+旧版 `ThemeId` 在恢复时忽略、不再写入；历史遗留的 `themes/` 目录不读取、不删除。
 
-`ThemeAuthoring.ps1` 提供 `Get-RmfThemeViewModel` 与可离线导出的制作套件。
-显示契约含 `main`、`weekly`、`metrics`、`tokens`、`trends` 与来源/版本等格式化字段；
-套件仅包含固定演示数据，不导出真实账户或凭据。主题不执行脚本、XAML 或网络资源。
-`settings.json` 中的 `ThemeId` 缺失时默认经典，已选文件损坏/缺失时回退经典并记录日志。
-构建将四套 JSON 嵌入单脚本，安装版无需源码目录即可切换、导入与导出。
+`MainWindow.xaml` 所有文字、底色、边框、轨道、徽标、按钮与趋势线均绑定语义画刷键（`Surface`、
+`TextPrimary`、`TextSecondary`、`TextMuted`、`Track`、`Border`、`Divider`、`Champagne`、
+`ChartLine`、`Sage`、`StatusStrong` 等），XAML 骨架两种模式完全共用。切换模式时
+`Get-RmfAppearanceTokens` 给出静态 token 色，经冻结安全的 `Set-RmfBrushColor` 更新资源画刷，
+`Set-UsageStatusPalette` 再按「当前模式 + 余量档位（≥40 / 21–39 / ≤20）或未知 / 纯余额」设置
+`Sage`（进度条、指示点、趋势线终点与顶线）与 `StatusStrong`（状态文字）：浅色用深色档（`#3E6A52` /
+`#8F6B2A` / `#B84B3B`），深色用亮色档（`#8FC3A2` / `#C8B478` / `#E58B7B`），底色始终跟随 `Surface`
+（浅色 `#FCFCFA`、深色 `#171D1A`）不染余量色。浅色的主数字色 `#1C211E` 与深色的 `#ECEFEA` 均对底
+满足高对比度。`Set-RmfBrushColor` 处理 WPF 渲染后画刷冻结（`IsFrozen`）的情况：未冻结原地改 `.Color`，
+已冻结则替换新画刷实例。
 
-制作接口与用户流程见 [docs/THEMES.md](docs/THEMES.md)。`Test-Themes.ps1` 以隔离配置
-验证主题切换、持久化、导入拒绝、配额着色和多数据源，并可输出真实 WPF 截图。
+`Set-HeaderGeometry` 统一维护紧凑（宽 80 高 80、标签省略 `TextTrimming`、内缩底部进度线）与展开态
+（顶部主读数区、1px `CompactDivider`、内边距与字号）的几何与行高；展开总高度契约保持 Plus 522、
+Pro 474、Kimi 双长期窗口 570、DeepSeek 560、空态 220、`MaxHeight` 570；`Get-QuotaCardBandSpecs`
+决定卡槽内容与顺序（Kimi 先每周后每月），趋势仍由 `Set-TrendChart` 用固定 `Width="158"` 画布绘制
+平滑折线（避免宽度回退 NaN）。Windows 高对比度开启时 `Apply-SystemAccessibilityTheme` 与各动态
+画刷分支接管为系统色。`Test-Diagnostics.ps1` 的 `AppearanceModesWork` 探针实测两种模式切换、颜色
+更新与两组菜单勾选同步；发布 GUI 探针与 `B4` 菜单分组探针验证「外观」仅两项且「主题」入口不存在；
+`-CaptureVisuals` 在预置 `AppearanceMode` 的隔离配置下输出两种模式的真实 WPF 截图。
 
 ## 配置档案（多账号）
 

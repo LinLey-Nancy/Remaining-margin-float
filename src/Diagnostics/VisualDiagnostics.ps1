@@ -830,36 +830,35 @@ if ($CheckTransitions) {
     }
 
     Set-UsageStatusPalette -Percent 90 -Available $true
-    $trendHealthyPaletteColor = (
-        [Windows.Media.SolidColorBrush]$window.Resources['SageSoft']
-    ).Color.ToString()
-    $trendHealthyBackgroundColor = (
+    $trendHealthyCardColor = (
         [Windows.Media.SolidColorBrush]$Trend5HCard.Background
     ).Color.ToString()
-    $trendHealthyBackgroundsMatch = (
-        $trendHealthyBackgroundColor -eq $trendHealthyPaletteColor -and
-        ([Windows.Media.SolidColorBrush]$Trend7Card.Background).Color.ToString() -eq
-            $trendHealthyPaletteColor
-    )
+    $trendHealthyAccentColor = (
+        [Windows.Media.SolidColorBrush]$Trend5HEndMarker.Fill
+    ).Color.ToString()
+    $trendHealthyLineColor = (
+        [Windows.Media.SolidColorBrush]$Trend5HLine.Stroke
+    ).Color.ToString()
 
     Set-UsageStatusPalette -Percent 10 -Available $true
-    $trendLowPaletteColor = (
-        [Windows.Media.SolidColorBrush]$window.Resources['SageSoft']
-    ).Color.ToString()
-    $trendLowBackgroundColor = (
+    $trendLowCardColor = (
         [Windows.Media.SolidColorBrush]$Trend5HCard.Background
     ).Color.ToString()
-    $trendLowBackgroundsMatch = (
-        $trendLowBackgroundColor -eq $trendLowPaletteColor -and
-        ([Windows.Media.SolidColorBrush]$Trend7Card.Background).Color.ToString() -eq
-            $trendLowPaletteColor
-    )
+    $trendLowAccentColor = (
+        [Windows.Media.SolidColorBrush]$Trend5HEndMarker.Fill
+    ).Color.ToString()
+    $trendLowLineColor = (
+        [Windows.Media.SolidColorBrush]$Trend5HLine.Stroke
+    ).Color.ToString()
     $trendCardsFollowQuotaPalette = (
-        $trendHealthyBackgroundsMatch -and
-        $trendLowBackgroundsMatch -and
+        $trendHealthyCardColor -eq $trendLowCardColor -and
+        $trendHealthyCardColor -eq (
+            [string]([Windows.Media.SolidColorBrush]$window.Resources['Surface']).Color
+        ) -and
+        $trendHealthyLineColor -eq $trendLowLineColor -and
         (
             $script:HighContrast -or
-            $trendHealthyBackgroundColor -ne $trendLowBackgroundColor
+            $trendHealthyAccentColor -ne $trendLowAccentColor
         )
     )
     Set-UsageStatusPalette -Percent 0 -Available $false
@@ -1005,7 +1004,7 @@ if ($CheckTransitions) {
         $RemainingValue.Text -eq '未知' -and
         $CompactSuffix.Text -eq '' -and
         $WindowLabel.Text -eq '5 小时余量未知' -and
-        [double]$WindowLabel.FontSize -eq 8 -and
+        [double]$WindowLabel.FontSize -eq 10 -and
         [Math]::Abs($QuotaMetricRow.Height.Value - 48) -lt 0.01 -and
         [string]$FiveHourQuotaBand.Visibility -eq 'Collapsed' -and
         [string]$QuotaDivider.Visibility -eq 'Collapsed' -and
@@ -1140,6 +1139,11 @@ if ($CheckTransitions) {
     $weeklyDepletedOutlineColor = (
         [Windows.Media.SolidColorBrush]$UltraProgressOutline.BorderBrush
     ).Color
+    $weeklyDepletedFlatFill = (
+        $weeklyDepletedFillStops.Count -eq 2 -and
+        $weeklyDepletedFillStops[0].Color.ToString() -eq
+            $weeklyDepletedFillStops[1].Color.ToString()
+    )
     $plusWeeklyDepletedNeutralGrayIsKnownZero = (
         $weeklyDepletedMaskColor.A -eq 255 -and
         (
@@ -1160,8 +1164,8 @@ if ($CheckTransitions) {
             $weeklyDepletedMaskColor.B
         ) / 3 -lt 140 -and
         [string]$UltraLevelMarker.Visibility -eq 'Visible' -and
-        $weeklyDepletedFillStops.Count -eq 5 -and
-        $weeklyDepletedOutlineColor.ToString() -eq '#E52B3831'
+        $weeklyDepletedFlatFill -and
+        $weeklyDepletedOutlineColor.ToString() -eq '#CC1C211E'
     )
     $plusWeeklyDepletedKeepsPlusExpandedHeight = (
         [Math]::Abs(
@@ -1396,8 +1400,8 @@ if ($CheckTransitions) {
     $compactHeaderRestored = (
         [string]$RemainingSummaryPanel.HorizontalAlignment -eq 'Center' -and
         [string]$RemainingNumberPanel.HorizontalAlignment -eq 'Center' -and
-        [double]$RemainingValue.FontSize -eq 23 -and
-        [double]$RemainingValue.LineHeight -eq 26 -and
+        [double]$RemainingValue.FontSize -eq 28 -and
+        [double]$RemainingValue.LineHeight -eq 30 -and
         [string]$WindowLabel.HorizontalAlignment -eq 'Center'
     )
     $anchorLeft = $window.Left
@@ -1421,25 +1425,25 @@ if ($CheckTransitions) {
     $expandedHeaderHierarchy = (
         [string]$RemainingSummaryPanel.HorizontalAlignment -eq 'Left' -and
         [string]$RemainingNumberPanel.HorizontalAlignment -eq 'Left' -and
-        [double]$RemainingValue.FontSize -eq 34 -and
-        [double]$RemainingValue.LineHeight -eq 37 -and
-        [double]$CompactPrefix.FontSize -eq 12 -and
-        [double]$CompactSuffix.FontSize -eq 12 -and
+        [double]$RemainingValue.FontSize -eq 42 -and
+        [double]$RemainingValue.LineHeight -eq 44 -and
+        [double]$CompactPrefix.FontSize -eq 20 -and
+        [double]$CompactSuffix.FontSize -eq 20 -and
         [string]$WindowLabel.HorizontalAlignment -eq 'Left' -and
         [string]$ResetSummaryPanel.HorizontalAlignment -eq 'Stretch' -and
         [string]$DetailsResetCountdown.TextTrimming -eq 'CharacterEllipsis' -and
-        [double]$DetailsResetPrefix.FontSize -eq 12.5 -and
-        [double]$DetailsResetDate.FontSize -eq 12.5 -and
-        [double]$DetailsResetSeparator.FontSize -eq 12.5 -and
-        [double]$DetailsResetCountdown.FontSize -eq 12.5 -and
+        [double]$DetailsResetPrefix.FontSize -eq 11 -and
+        [double]$DetailsResetDate.FontSize -eq 11 -and
+        [double]$DetailsResetSeparator.FontSize -eq 11 -and
+        [double]$DetailsResetCountdown.FontSize -eq 11 -and
         [double]$DetailsResetDate.FontSize -lt 23 -and
         [double]$DetailsResetDate.FontSize -lt
             [double]$RemainingValue.FontSize -and
         [Math]::Abs($CompactProgressRow.Height.Value - 23) -lt 0.01 -and
         [Windows.Controls.Grid]::GetColumnSpan($ProgressTrack) -eq 3 -and
         $ProgressTrack.ActualWidth -gt 340 -and
-        $resetProgressGap -ge 2 -and
-        $resetProgressGap -le 8
+        $resetProgressGap -ge 6 -and
+        $resetProgressGap -le 14
     )
     # Collapse control placement. A right-aligned button inside the account row
     # used to sit on top of Kimi content: the account name
@@ -1510,12 +1514,18 @@ if ($CheckTransitions) {
         $badgeRight -le $detailsRight -and
         $AccountName.TextTrimming -eq 'CharacterEllipsis'
     )
+    $tsCardBgHex = ([Windows.Media.SolidColorBrush]$TokenSummaryCard.Background).Color.ToString()
+    $tsSurfaceHex = ([Windows.Media.SolidColorBrush]$window.Resources['Surface']).Color.ToString()
+    $tsCardBorderHex = ([Windows.Media.SolidColorBrush]$TokenSummaryCard.BorderBrush).Color.ToString()
+    $tsChampagneHex = ([Windows.Media.SolidColorBrush]$window.Resources['Champagne']).Color.ToString()
     $tokenSummaryVisualReady = (
-        $TokenSummaryCard.ActualHeight -ge 45 -and
-        $TokenSummaryCard.ActualHeight -le 47 -and
-        [string]$TokenSummaryCard.Background.Color -eq '#FFF5F6F2' -and
-        [Math]::Abs($TokenSummaryCard.BorderThickness.Left - 1) -lt 0.01 -and
-        [Math]::Abs($TokenSummaryCard.CornerRadius.TopLeft - 9) -lt 0.01 -and
+        $TokenSummaryCard.ActualHeight -ge 44 -and
+        $TokenSummaryCard.ActualHeight -le 50 -and
+        $tsCardBgHex -eq $tsSurfaceHex -and
+        $tsCardBorderHex -eq $tsChampagneHex -and
+        [Math]::Abs($TokenSummaryCard.BorderThickness.Top - 2) -lt 0.01 -and
+        [Math]::Abs($TokenSummaryCard.BorderThickness.Left) -lt 0.01 -and
+        [Math]::Abs($TokenSummaryCard.CornerRadius.TopLeft) -lt 0.01 -and
         [Math]::Abs($TokenSummaryDivider.Width - 1) -lt 0.01 -and
         $TokenSummaryDivider.ActualHeight -gt 20
     )
@@ -2494,8 +2504,56 @@ if ($CheckTransitions) {
         }
     }
 
+    $appearanceModesWork = $false
+    $savedAppearanceModeForProbe = [string]$script:AppearanceMode
+    try {
+        Set-AppearanceMode -Mode 'Dark' -SkipSave
+        Set-ExpandedState -Expanded $true -Immediate
+        Update-UsageView -Snapshot $plusSnapshot -DisplayOnly
+        $window.UpdateLayout()
+        $darkItemCheckedCount = 0
+        foreach ($mItem in @($script:AppearanceDarkMenuItems)) {
+            if ($mItem -is [Windows.Controls.MenuItem]) { if ($mItem.IsChecked) { $darkItemCheckedCount++ } }
+            else { if ($mItem.Checked) { $darkItemCheckedCount++ } }
+        }
+        $lightItemCheckedInDark = 0
+        foreach ($mItem in @($script:AppearanceLightMenuItems)) {
+            if ($mItem -is [Windows.Controls.MenuItem]) { if ($mItem.IsChecked) { $lightItemCheckedInDark++ } }
+            else { if ($mItem.Checked) { $lightItemCheckedInDark++ } }
+        }
+        $darkPass = (
+            $script:AppearanceMode -eq 'Dark' -and
+            ([Windows.Media.SolidColorBrush]$window.Resources['Surface']).Color.ToString() -eq '#FF171D1A' -and
+            ([Windows.Media.SolidColorBrush]$window.Resources['TextPrimary']).Color.ToString() -eq '#FFECEFEA' -and
+            ([Windows.Media.SolidColorBrush]$RemainingValue.Foreground).Color.ToString() -eq '#FFECEFEA' -and
+            $darkItemCheckedCount -eq @($script:AppearanceDarkMenuItems).Count -and
+            $lightItemCheckedInDark -eq 0 -and
+            $TokenSummaryCard.ActualHeight -gt 30 -and
+            $window.ActualHeight -gt 500
+        )
+        Set-AppearanceMode -Mode 'Light' -SkipSave
+        Update-UsageView -Snapshot $plusSnapshot -DisplayOnly
+        $window.UpdateLayout()
+        $lightItemCheckedCount = 0
+        foreach ($mItem in @($script:AppearanceLightMenuItems)) {
+            if ($mItem -is [Windows.Controls.MenuItem]) { if ($mItem.IsChecked) { $lightItemCheckedCount++ } }
+            else { if ($mItem.Checked) { $lightItemCheckedCount++ } }
+        }
+        $lightPass = (
+            $script:AppearanceMode -eq 'Light' -and
+            ([Windows.Media.SolidColorBrush]$window.Resources['Surface']).Color.ToString() -eq '#FFFCFCFA' -and
+            ([Windows.Media.SolidColorBrush]$RemainingValue.Foreground).Color.ToString() -eq '#FF1C211E' -and
+            $lightItemCheckedCount -eq @($script:AppearanceLightMenuItems).Count
+        )
+        $appearanceModesWork = ($darkPass -and $lightPass)
+    }
+    finally {
+        Set-AppearanceMode -Mode $savedAppearanceModeForProbe -SkipSave
+    }
+
     $result = [pscustomobject]@{
         VersionText = [string]$AppVersionText.Text
+        AppearanceModesWork = $appearanceModesWork
         FooterTextAligned = $footerTextAligned
         ExpandedWidth = $expandedWidth
         ExpandedHeight = $expandedHeight
@@ -2692,10 +2750,6 @@ if ($CheckTransitions) {
         PlusFiveHourUnknownWithHealthyWeeklyKeepsUnknownHeader = $plusFiveHourUnknownWithHealthyWeeklyKeepsUnknownHeader
         ProDowngradedWeeklyKeepsWeeklyHeader = $proDowngradedWeeklyKeepsWeeklyHeader
         ProMaxKeepsWeeklyHeader = $proMaxKeepsWeeklyHeader
-        TrendHealthyBackgroundColor = $trendHealthyBackgroundColor
-        TrendHealthyPaletteColor = $trendHealthyPaletteColor
-        TrendLowBackgroundColor = $trendLowBackgroundColor
-        TrendLowPaletteColor = $trendLowPaletteColor
         PredictionText = $PredictionText.Text
         RapidDropStatusText = $rapidDropStatusTextValue
         StartupLocalRapidSuppressed = $startupLocalRapidSuppressed
